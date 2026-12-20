@@ -45,6 +45,7 @@ export default function OrganiserHome() {
             <span className="org-links">
               <Link className="chip" href={`/organiser/sessions/${s.id}/qa`}>Q&amp;A</Link>
               <Link className="chip" href={`/organiser/sessions/${s.id}/speakers`}>Speakers</Link>
+              <Link className="chip" href={`/organiser/sessions/${s.id}/display`}>Screen</Link>
             </span>
           </div>
         </li>)}</ul>

@@ -1,22 +1,19 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { verifyMuxSignature } from "@/lib/mux";
+import { getAsset, getMuxConfig, verifyMuxSignature } from "@/lib/mux";
+import { getRecordingById, markAudioReady, recordingIdFor, transcribeRecording, upsertFromAsset } from "@/lib/recordings-store";
 
 /**
- * Mux webhook endpoint. In the Mux dashboard: Settings → Webhooks → add
+ * Mux webhook. In the Mux dashboard: Settings → Webhooks → add
  * https://<your-domain>/api/mux/webhook, then put its signing secret in MUX_WEBHOOK_SECRET.
  *
- * Handled now: live stream started/stopped and recording ready → refresh cached Mux data.
- * Persisting recording metadata to Appwrite is not built yet.
+ * - live stream active/idle: refresh cached broadcast state
+ * - asset created/ready from our live stream: store the recording, linked to the session on air
+ * - audio rendition ready: transcribe with Deepgram (after replying to Mux)
  */
-const RELEVANT = new Set([
-  "video.live_stream.active",
-  "video.live_stream.idle",
-  "video.live_stream.disconnected",
-  "video.asset.live_stream_completed",
-  "video.asset.ready",
-  "video.asset.errored",
-]);
+export const maxDuration = 300;
+
+type MuxEvent = { type?: string; object?: { type?: string; id?: string }; data?: { id?: string; asset_id?: string; live_stream_id?: string } };
 
 export async function POST(req: Request) {
   const secret = process.env.MUX_WEBHOOK_SECRET;
@@ -25,11 +22,35 @@ export async function POST(req: Request) {
   if (!verifyMuxSignature(raw, req.headers.get("mux-signature"), secret)) {
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }
-  let event: { type?: string; object?: { id?: string } };
-  try { event = JSON.parse(raw); } catch { return NextResponse.json({ error: "bad json" }, { status: 400 }); }
-  if (event.type && RELEVANT.has(event.type)) {
-    revalidateTag("mux");
-    console.info(`[mux] ${event.type} ${event.object?.id ?? ""}`);
+  let e: MuxEvent;
+  try { e = JSON.parse(raw); } catch { return NextResponse.json({ error: "bad json" }, { status: 400 }); }
+  const type = e.type ?? "";
+
+  try {
+    if (type.startsWith("video.live_stream.")) revalidateTag("mux");
+
+    if (type === "video.asset.created" || type === "video.asset.ready" || type === "video.asset.live_stream_completed" || type === "video.asset.errored") {
+      const { liveStreamId } = await getMuxConfig();
+      const assetId = e.data?.id ?? e.object?.id;
+      if (assetId && liveStreamId && e.data?.live_stream_id === liveStreamId) {
+        await upsertFromAsset(await getAsset(assetId));
+        revalidateTag("mux");
+      }
+    }
+
+    // Audio file finished: both the old (plural) and new (per-rendition) event names.
+    if (type === "video.asset.static_renditions.ready" || type === "video.asset.static_rendition.ready") {
+      const assetId = e.data?.asset_id ?? (e.object?.type === "asset" ? e.object.id : e.data?.id);
+      if (assetId) {
+        await markAudioReady(assetId);
+        const id = recordingIdFor(assetId);
+        const rec = await getRecordingById(id);
+        if (rec && (rec.transcriptStatus === "none" || rec.transcriptStatus === "failed")) after(() => transcribeRecording(id));
+      }
+    }
+  } catch (err) {
+    console.error("[mux webhook]", type, err);
+    return NextResponse.json({ error: "processing failed" }, { status: 500 }); // Mux retries
   }
   return NextResponse.json({ ok: true });
 }

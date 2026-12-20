@@ -1,17 +1,21 @@
 import { NextResponse } from "next/server";
-import { hlsUrl, listLiveRecordings } from "@/lib/mux";
+import { listRecordings, recordingSrc } from "@/lib/recordings-store";
+import { getSession } from "@/lib/data";
+import { safe } from "@/lib/interact/http";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Recordings Mux created from the conference stream.
- * NOTE: public playback for now. Attendee-only access (signed playback) arrives in WP05.
- */
-export async function GET() {
-  const assets = await listLiveRecordings();
-  const items = assets.map(a => {
-    const pid = a.playback_ids?.find(p => p.policy === "public")?.id ?? null;
-    return { id: a.id, status: a.status, durationSec: a.duration ?? 0, createdAt: a.created_at, src: pid ? hlsUrl(pid) : null };
-  });
+/** Real recordings of the conference stream, with signed (members-only) playback URLs. */
+export const GET = safe(async () => {
+  const recs = (await listRecordings()).filter(r => r.status === "ready");
+  const items = await Promise.all(recs.map(async r => {
+    const s = r.sessionId ? getSession(r.sessionId) : null;
+    return {
+      id: r.id, sessionId: r.sessionId, eventSlug: s?.eventSlug ?? null,
+      title: r.title || s?.title || `Recording ${new Date(r.createdMs).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
+      durationSec: r.durationSec, createdMs: r.createdMs,
+      hasTranscript: r.transcriptStatus === "ready", src: await recordingSrc(r),
+    };
+  }));
   return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
-}
+});

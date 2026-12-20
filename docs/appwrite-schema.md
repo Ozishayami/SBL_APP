@@ -7,6 +7,9 @@ Timestamps ending `_ms` are Unix milliseconds (`bigint`).
 | Table | Row id | Columns | Indexes |
 | --- | --- | --- | --- |
 | `members` | `h` + sha256("member", username)[0:32] | `username` varchar 40 (lowercase), `name` varchar 120, `role` varchar 16 (member/organiser), `password_hash` varchar 255 (scrypt), `active` bool, `created_at` bigint ms, `session_version` int (bumped to sign a member out everywhere) | **unique** `username` |
+| `app_settings` | setting key (`mux`, `on_air`) | `value` longtext (JSON), `updated_ms` | |
+| `recordings` | `h` + sha256("mux-asset", asset id)[0:32] | `asset_id` varchar 80, `session_id` varchar 64 (null = not linked), `title` varchar 200, `playback_id` varchar 80, `status` varchar 16, `duration` double, `created_ms`, `audio_ready` bool, `transcript_status` varchar 16 (none/pending/ready/failed), `transcript_error` varchar 300, `hidden` bool | **unique** `asset_id` |
+| `recording_transcripts` | recording row id | `segments` longtext (packed JSON, see `packSegments`), `updated_ms` | |
 | `speaker_labels` | session id | `labels` longtext (JSON `{speakers, segments}`), `updated_at` datetime | |
 | `qa_settings` | session id | `open` bool | |
 | `qa_questions` | question id (`q_…`) | `session_id` varchar 64, `text` varchar 280, `name` varchar 40 (null = anonymous), `device_id` varchar 64, `status` enum approved (live)/answered/hidden (removed); the enum still lists an unused `pending`, `pinned` bool, `created_ms`, `answered_ms` (nullable) | key `session_id` |

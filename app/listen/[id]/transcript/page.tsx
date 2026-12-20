@@ -8,6 +8,7 @@ import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/
 import { search, toParagraphs, toWebVTT } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
 import { resolveTrack, usePlayer } from "@/components/player";
+import { useTrackTranscript } from "@/components/transcript-source";
 import { Avatar } from "@/components/ui";
 import { useHighlights } from "@/components/bookmarks";
 import { highlightAt } from "@/lib/bookmarks";
@@ -40,10 +41,12 @@ export default function TranscriptPage() {
 
   const track = p.track?.id === id ? p.track : resolveTrack(id);
   const live = track?.kind === "live";
-  const loop = Math.floor(p.position / SAMPLE_LOOP) * SAMPLE_LOOP;
+  const source = useTrackTranscript(track);
+  // Sample text loops every SAMPLE_LOOP seconds; real recordings use the real clock.
+  const loop = source.sample ? Math.floor(p.position / SAMPLE_LOOP) * SAMPLE_LOOP : 0;
   const clock = p.position - loop;
 
-  const raw = useMemo(() => live ? stateAt(REPLAY, clock) : sampleSegments, [live, clock]);
+  const raw = useMemo(() => live ? stateAt(REPLAY, clock) : source.segments, [live, clock, source.segments]);
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
   const labelled = useLabelledSegments(raw, labels);
   const segments = labelled.segments;
@@ -174,7 +177,11 @@ export default function TranscriptPage() {
           </p>
         </div>;
       })}
-      {!paragraphs.length && <p className="empty">Waiting for the speaker…</p>}
+      {!paragraphs.length && <p className="empty">{
+        live ? "Waiting for the speaker…"
+        : source.status === "loading" ? "Loading transcript…"
+        : source.status === "failed" ? "The transcript couldn't be made. Organisers can try again."
+        : "The transcript is being prepared. It appears here a few minutes after the session."}</p>}
     </div>
 
     {!follow && !pending && !selectedHl && <button className="follow-btn" onClick={() => setFollow(true)}>Follow along</button>}
@@ -195,6 +202,6 @@ export default function TranscriptPage() {
       <div className="tx-dock-text"><strong>{fmtTime(p.position)}</strong><small>{live ? "Live captions" : `of ${fmtTime(track.duration)}`}</small></div>
       <button className="round-btn ghost" aria-label="Download subtitles (WebVTT)" title="Download subtitles (.vtt)" onClick={exportVtt} disabled={live}><ShareIcon size={20} /></button>
     </footer>
-    <p className="sample-note">Sample transcript. Real captions appear once the live Deepgram worker is connected to a broadcast.</p>
+    {(live || source.sample) && <p className="sample-note">Sample transcript. Real live captions appear once the live Deepgram worker is connected to a broadcast.</p>}
   </main>;
 }

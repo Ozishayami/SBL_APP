@@ -8,6 +8,8 @@ import { detectedSpeakers, type Assignment, type SpeakerLabels } from "@/lib/tra
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { Avatar } from "@/components/ui";
 import { ChevronLeft } from "@/components/icons";
+import { realRecordings, resolveTrack, usePlayer } from "@/components/player";
+import { useTrackTranscript } from "@/components/transcript-source";
 
 /**
  * Organiser: name detected voices and fix individual segments.
@@ -23,7 +25,11 @@ export default function SpeakerLabelsPage() {
   const labels = draft ?? remote;
   const dirty = draft !== null;
 
-  const raw = sampleSegments; // replaced by the session's real segments once stored
+  // Latest real recording of this session, else the sample transcript.
+  const { catalogueVersion } = usePlayer();
+  const realRec = useMemo(() => realRecordings().find(r => r.sessionId === id), [id, catalogueVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const source = useTrackTranscript(realRec ? resolveTrack(realRec.id) : null);
+  const raw = realRec ? source.segments : sampleSegments;
   const detected = useMemo(() => detectedSpeakers(raw), [raw]);
   const labelled = useLabelledSegments(raw, labels);
 

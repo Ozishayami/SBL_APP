@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { events, fmtTime, getEvent, getSession, recordings, speakersFor } from "@/lib/data";
-import { usePlayer } from "@/components/player";
+import { realRecordings, usePlayer } from "@/components/player";
 import { EventMark, SampleNote } from "@/components/ui";
 import { ChevronLeft, LockIcon, PauseIcon, PlayIcon, TranscriptIcon } from "@/components/icons";
 
 export default function RecordingsPage() {
-  const { load, track, playing, toggle } = usePlayer();
+  const { load, track, playing, toggle, catalogueVersion } = usePlayer();
   const [filter, setFilter] = useState("all");
-  const list = recordings.filter(r => filter === "all" || r.eventSlug === filter);
-  const featured = recordings[0];
+  // Real recordings of the conference stream first; sample recordings after, for the design preview.
+  const all = useMemo(() => [...realRecordings(), ...recordings], [catalogueVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const realCount = all.length - recordings.length;
+  const list = all.filter(r => filter === "all" || r.eventSlug === filter);
+  const featured = all[0];
   const fev = getEvent(featured.eventSlug)!;
 
   return <main className="page">
@@ -30,7 +33,7 @@ export default function RecordingsPage() {
 
     <div className="chips">
       <button className={filter === "all" ? "chip on" : "chip"} onClick={() => setFilter("all")}>All</button>
-      {events.filter(e => recordings.some(r => r.eventSlug === e.slug)).map(e => <button key={e.slug} className={filter === e.slug ? "chip on" : "chip"} onClick={() => setFilter(e.slug)}>{e.shortTitle}</button>)}
+      {events.filter(e => all.some(r => r.eventSlug === e.slug)).map(e => <button key={e.slug} className={filter === e.slug ? "chip on" : "chip"} onClick={() => setFilter(e.slug)}>{e.shortTitle}</button>)}
     </div>
 
     <ul className="list">
@@ -38,7 +41,7 @@ export default function RecordingsPage() {
         const ev = getEvent(r.eventSlug)!;
         const s = getSession(r.sessionId)!;
         const active = track?.id === r.id;
-        const pct = r.progressSec / r.durationSec;
+        const pct = r.durationSec ? r.progressSec / r.durationSec : 0;
         return <li key={r.id} className="rec-row">
           <Link href={`/listen/${r.id}`} className="rec-main">
             <EventMark event={ev} size={52} />
@@ -59,6 +62,6 @@ export default function RecordingsPage() {
         </li>;
       })}
     </ul>
-    <SampleNote>Sample recordings. Attendee-only access will be enforced once verification is added.</SampleNote>
+    <SampleNote>{realCount ? `${realCount} recording${realCount === 1 ? "" : "s"} from the live stream, then sample recordings for the design preview.` : "Sample recordings. Real recordings appear here after each broadcast."}</SampleNote>
   </main>;
 }

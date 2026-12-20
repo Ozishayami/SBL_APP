@@ -34,6 +34,7 @@ export default function TranscriptPage() {
   const [pending, setPending] = useState<{ start: number; end: number; words: number } | null>(null);
   const [selectedHl, setSelectedHl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [liveSpeakers, setLiveSpeakers] = useState(false);
 
   useEffect(() => { if (p.track?.id !== id) p.load(id, false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -46,7 +47,11 @@ export default function TranscriptPage() {
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
   const labelled = useLabelledSegments(raw, labels);
   const segments = labelled.segments;
-  const paragraphs = useMemo(() => toParagraphs(segments), [segments]);
+  // Live: text flows without speaker names while speakers are still being
+  // detected (live diarization is unreliable). Speaker breakdown is shown for
+  // recordings; listeners can opt in to the live guess.
+  const bySpeaker = !live || liveSpeakers;
+  const paragraphs = useMemo(() => toParagraphs(segments, { bySpeaker }), [segments, bySpeaker]);
   const activeIdx = paragraphs.reduce((acc, para, i) => para.start <= clock ? i : acc, 0);
   const hits = useMemo(() => search(paragraphs, query), [paragraphs, query]);
   const hitSet = useMemo(() => new Set(hits.map(([a, b]) => `${a}:${b}`)), [hits]);
@@ -135,14 +140,18 @@ export default function TranscriptPage() {
       <span>{event.title}</span>
       {live ? <span className="pill pill-live"><i className="live-dot" />Live</span> : <span className="pill">Recorded</span>}
     </div>
+    {live && <div className="tx-flow-note">
+      <span>{liveSpeakers ? "Speaker names are a live guess and may be wrong." : "Speaker names are added after the session."}</span>
+      <label className="org-toggle small"><input type="checkbox" role="switch" className="switch" checked={liveSpeakers} onChange={e => setLiveSpeakers(e.target.checked)} /><span>Speakers</span></label>
+    </div>}
 
     <div className="tx-body" ref={bodyRef} onTouchMove={() => setFollow(false)} onWheel={() => setFollow(false)}>
       {paragraphs.map((para, i) => {
         const sp = displayFor(labelled.who(para.speaker));
         const isActive = i === activeIdx;
         const prevSame = i > 0 && paragraphs[i - 1].speaker === para.speaker;
-        return <div key={`${i}-${para.start}`} className={`tx-para ${isActive ? "active" : ""}`}>
-          {!prevSame && <div className="tx-speaker"><Avatar speaker={sp} size={28} /><strong>{sp.name}</strong>{sp.role && <span className={sp.confirmed ? "" : "unconfirmed"}>{sp.role}</span>}<time>{fmtTime(para.start)}</time></div>}
+        return <div key={`${i}-${para.start}`} className={`tx-para ${isActive ? "active" : ""} ${bySpeaker ? "" : "flow"}`}>
+          {bySpeaker && !prevSame && <div className="tx-speaker"><Avatar speaker={sp} size={28} /><strong>{sp.name}</strong>{sp.role && <span className={sp.confirmed ? "" : "unconfirmed"}>{sp.role}</span>}<time>{fmtTime(para.start)}</time></div>}
           <p ref={isActive ? activeRef : undefined}>
             {para.words.map((w, j) => {
               const interim = live && !para.final && j >= para.words.length - 3;

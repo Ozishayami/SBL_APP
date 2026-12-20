@@ -32,7 +32,7 @@ export default function ProfilePage() {
     {tab === "bookmarks" ? <BookmarksList /> : <>
 
     <section className="profile-card">
-      <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "hsl(152 30% 24%)", color: "hsl(152 60% 82%)" }}>AA</span>
+      <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "var(--primary)", color: "var(--primary-ink)" }}>AA</span>
       <h2>Attendee Name</h2>
       <p>Associate · Firm name</p>
       <p className="muted small">Lagos · Business Law</p>

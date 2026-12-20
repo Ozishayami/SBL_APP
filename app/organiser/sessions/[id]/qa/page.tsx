@@ -55,10 +55,10 @@ export default function OrganiserQaPage() {
     <p className="lede">{session.title}</p>
 
     {ready && (!token || unauthorised) ? <TokenGate onSubmit={setToken} error={unauthorised ? "Organiser token not accepted." : undefined} /> : <>
-      {data && !data.persistent && <p className="warn-note">Questions are kept in server memory only and reset when the app redeploys. Connect Supabase to keep them.</p>}
+      {data && !data.persistent && <p className="warn-note">Questions are kept in server memory only and reset when the app redeploys. Set the Appwrite keys to keep them.</p>}
 
       {data && <div className="org-toggles">
-        <label className="switch"><input type="checkbox" checked={data.settings.open} onChange={e => setSetting({ open: e.target.checked })} /><span>Accepting questions</span></label>
+        <label className="org-toggle"><input type="checkbox" role="switch" className="switch" checked={data.settings.open} onChange={e => setSetting({ open: e.target.checked })} /><span>Accepting questions</span></label>
         <Link href={`/sessions/${id}/qa`} className="chip">Attendee view</Link>
       </div>}
 

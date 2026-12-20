@@ -58,7 +58,7 @@ export default function QaPage() {
     <span className="kicker">{event.shortTitle} · Q&amp;A</span>
     <h1 className="title-lg">Questions</h1>
     <p className="lede">{session.title}</p>
-    {data && !data.persistent && <p className="warn-note">Preview: questions are kept in server memory and reset on redeploy until Supabase is connected.</p>}
+    {data && !data.persistent && <p className="warn-note">Preview mode: questions are not saved and reset when the app redeploys.</p>}
 
     {pinned && <div className="qa-now" aria-live="polite">
       <span className="qa-now-tag"><i /> Now answering</span>

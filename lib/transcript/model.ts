@@ -67,14 +67,17 @@ export class TranscriptState {
  * Group segments into readable paragraphs: a new paragraph starts when the
  * speaker changes, after a long pause, or when a paragraph grows too long.
  */
-export function toParagraphs(segments: Segment[], opts: { pause?: number; maxWords?: number } = {}): Paragraph[] {
+export function toParagraphs(segments: Segment[], opts: { pause?: number; maxWords?: number; bySpeaker?: boolean } = {}): Paragraph[] {
+  // bySpeaker false = "flowing" text: speaker changes don't break paragraphs and
+  // paragraphs carry no speaker (used live, while speakers are still unreliable).
+  const bySpeaker = opts.bySpeaker ?? true;
   const pause = opts.pause ?? 2;
-  const maxWords = opts.maxWords ?? 90;
+  const maxWords = opts.maxWords ?? (bySpeaker ? 90 : 60);
   const out: Paragraph[] = [];
   for (const seg of segments) {
     if (!seg.words.length) continue;
     const last = out[out.length - 1];
-    const sameSpeaker = last && last.speaker === seg.speaker;
+    const sameSpeaker = last && (!bySpeaker || last.speaker === seg.speaker);
     const shortGap = last && seg.start - last.end < pause;
     const roomLeft = last && last.words.length + seg.words.length <= maxWords;
     if (last && sameSpeaker && shortGap && roomLeft) {
@@ -82,7 +85,7 @@ export function toParagraphs(segments: Segment[], opts: { pause?: number; maxWor
       last.end = seg.end;
       last.final = last.final && seg.final;
     } else {
-      out.push({ speaker: seg.speaker, start: seg.start, end: seg.end, words: [...seg.words], final: seg.final });
+      out.push({ speaker: bySpeaker ? seg.speaker : null, start: seg.start, end: seg.end, words: [...seg.words], final: seg.final });
     }
   }
   return out;

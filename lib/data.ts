@@ -73,7 +73,7 @@ export type TranscriptWord = { w: string; t: number };
 export type TranscriptParagraph = { speakerId: string; start: number; words: TranscriptWord[] };
 
 export const speakers: Speaker[] = [
-  { id: "sp-1", name: "Speaker One", initials: "S1", role: "Keynote speaker", organization: "Organisation to be confirmed", hue: 152, bio: "Official biography will appear here once supplied by the NBA-SBL programme team. This profile is placeholder content." },
+  { id: "sp-1", name: "Speaker One", initials: "S1", role: "Keynote speaker", organization: "Organisation to be confirmed", hue: 222, bio: "Official biography will appear here once supplied by the NBA-SBL programme team. This profile is placeholder content." },
   { id: "sp-2", name: "Speaker Two", initials: "S2", role: "Panel moderator", organization: "Organisation to be confirmed", hue: 210, bio: "Moderator biography, credentials and professional links will appear here. Placeholder content." },
   { id: "sp-3", name: "Speaker Three", initials: "S3", role: "Panellist", organization: "Organisation to be confirmed", hue: 32, bio: "Panellist biography and professional background will appear here. Placeholder content." },
   { id: "sp-4", name: "Speaker Four", initials: "S4", role: "Workshop lead", organization: "Organisation to be confirmed", hue: 280, bio: "Workshop lead biography will appear here. Placeholder content." },
@@ -87,7 +87,7 @@ export const events: SblEvent[] = [
     title: "SBL Annual Business Law Conference",
     shortTitle: "Annual Conference",
     monogram: "AC",
-    hue: 152,
+    hue: 226,
     dateLabel: "20 – 22 Dec",
     days: [
       { day: 1, label: "Day 1", date: "Sun 20" },
@@ -117,7 +117,7 @@ export const events: SblEvent[] = [
     title: "Capital Markets Clinic",
     shortTitle: "Capital Markets",
     monogram: "CM",
-    hue: 32,
+    hue: 240,
     dateLabel: "8 Jan",
     days: [{ day: 1, label: "Session", date: "Thu 8" }],
     venue: "Online · Google Meet",
@@ -130,7 +130,7 @@ export const events: SblEvent[] = [
     title: "Young Business Lawyers Forum",
     shortTitle: "Young Lawyers",
     monogram: "YL",
-    hue: 280,
+    hue: 198,
     dateLabel: "14 Jan",
     days: [{ day: 1, label: "Day 1", date: "Wed 14" }],
     venue: "Venue to be announced",

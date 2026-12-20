@@ -71,7 +71,7 @@ export default function SpeakerLabelsPage() {
     <h1 className="title-lg">Speakers</h1>
     <p className="lede">{session.title}</p>
 
-    {!persistent && <p className="warn-note">Labels are kept in server memory only and reset when the app redeploys. Connect Supabase to keep them.</p>}
+    {!persistent && <p className="warn-note">Labels are kept in server memory only and reset when the app redeploys. Set the Appwrite keys to keep them.</p>}
 
     <section className="section">
       <div className="section-head"><h2>Detected voices</h2><p>The transcript tells voices apart but not who they are. Name each one.</p></div>

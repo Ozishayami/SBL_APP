@@ -51,24 +51,23 @@ The web-first starter allows immediate Vercel preview testing. A dedicated mobil
 
 **Disclaimer:** Independent product prototype, not an official NBA-SBL service.
 
-## Live audio with Mux (WP02)
+## Live audio with Mux
 
-Flow: venue sound desk → encoder/laptop (RTMP) → Mux live stream → app plays HLS. Mux records each broadcast automatically.
+Flow: venue sound desk → encoder (OBS, vMix or a hardware encoder, RTMPS) → Mux live stream → signed-in members listen in the app (HLS). Mux records each broadcast; the app links the recording to the session that was on air and transcribes it with Deepgram (speakers detected).
 
-**Status:** code is in place but untested against a running broadcast. Mux refuses to create live streams on the **free plan**, so live streaming must be enabled on the Mux account first.
+**Playback is members-only.** The stream and recordings use Mux *signed* playback: the app hands signed-in members a token that expires within 6 hours, so a copied link stops working.
 
-Setup:
-1. Enable live streaming on the Mux account (paid plan / payment method).
-2. Create the stream once: `MUX_TOKEN_ID=… MUX_TOKEN_SECRET=… node scripts/create-live-stream.mjs` and note the printed `MUX_LIVE_STREAM_ID`. The script requests an audio-only stream (`audio_only`); check the printed value confirms it.
-3. Encoder: RTMP server `rtmps://global-live.mux.com:443/app`, stream key from the Mux dashboard (Live Streams → the stream). Keep the key private; it is never sent to the app.
-4. Vercel → Environment Variables (server only): `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`, `MUX_LIVE_STREAM_ID`.
-5. Mux → Settings → Webhooks → `https://<domain>/api/mux/webhook`; put the signing secret in `MUX_WEBHOOK_SECRET`.
+Setup (once):
+1. Vercel → Environment Variables (server only): `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` (a Mux access token with **Mux Video** and **System** read + write), `MUX_WEBHOOK_SECRET`. Redeploy.
+2. Mux → Settings → Webhooks → `https://<domain>/api/mux/webhook`; copy its signing secret into `MUX_WEBHOOK_SECRET`.
+3. In the app: **Organiser → Live audio → Set up live stream**. This creates an audio-only stream with signed playback and a signing key, stored in the Appwrite `app_settings` table.
+4. Put the server URL and stream key shown there into the encoder.
 
-Routes: `GET /api/live/status` (broadcast state read from Mux, not the schedule), `GET /api/recordings` (recordings Mux made from the stream), `POST /api/mux/webhook` (signature-verified; refreshes cached Mux data).
+During the event: in **Organiser → Live audio**, choose the session that is **on air**; change it when the next session starts. Members see that session as live. When the encoder stops, Mux finishes the recording, the webhook stores it under the on-air session, and once Mux's audio file is ready it's transcribed automatically (a few minutes). Organisers can relink, rename, hide or re-transcribe recordings there, and pull in any the webhook missed ("Check Mux for recordings").
 
-The player plays the Mux stream while the encoder is live (native HLS on iPhone, `hls.js` elsewhere) and shows **Off air** when the stream is configured but idle. With no stream configured it falls back to `NEXT_PUBLIC_CONFERENCE_AUDIO_URL`, then to simulated preview playback.
+Routes: `GET /api/live/status` (broadcast state, on-air session, signed stream URL), `GET /api/recordings` and `GET /api/recordings/<id>/transcript` (members), `/api/admin/live` and `/api/admin/recordings` (organisers), `POST /api/mux/webhook` (signature-verified).
 
-Not yet: playback is public; attendee-only signed playback is WP05. Recording metadata is read from Mux, not stored in the database yet.
+Not yet: live captions during the broadcast need the live worker (`scripts/live-transcribe.mts`) running next to the encoder and a way to publish its output to the app.
 
 ## Transcription and subtitles with Deepgram (WP04)
 

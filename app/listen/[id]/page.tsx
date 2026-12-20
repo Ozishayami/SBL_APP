@@ -11,6 +11,7 @@ import { buildReplay, stateAt } from "@/lib/transcript/replay";
 
 const REPLAY = buildReplay(sampleSegments);
 import { usePlayer, resolveTrack } from "@/components/player";
+import { useTrackTranscript } from "@/components/transcript-source";
 import { Avatar, EventMark } from "@/components/ui";
 import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, SparkIcon, TranscriptIcon, UserIcon } from "@/components/icons";
 
@@ -33,9 +34,10 @@ export default function PlayerPage() {
 
   const track = p.track?.id === id ? p.track : resolveTrack(id);
   const live = track?.kind === "live";
-  const clock = p.position % SAMPLE_LOOP;
+  const source = useTrackTranscript(track);
+  const clock = source.sample ? p.position % SAMPLE_LOOP : p.position;
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
-  const labelled = useLabelledSegments(live ? stateAt(REPLAY, clock) : sampleSegments, labels);
+  const labelled = useLabelledSegments(live ? stateAt(REPLAY, clock) : source.segments, labels);
   if (!track) return <main className="page"><p className="empty">This session has no audio available.</p><Link href="/" className="btn">Go home</Link></main>;
 
   const event = getEvent(track.session.eventSlug)!;

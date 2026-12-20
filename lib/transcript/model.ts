@@ -160,3 +160,22 @@ export function search(paragraphs: Paragraph[], query: string): [number, number]
   paragraphs.forEach((p, i) => p.words.forEach((w, j) => { if (w.text.toLowerCase().includes(q)) hits.push([i, j]); }));
   return hits;
 }
+
+/**
+ * Compact storage form for final transcripts: about a third of the JSON size.
+ * [version, [[speaker, [[text, start, end], ...]], ...]] with times in centiseconds.
+ */
+type Packed = [1, [number | null, [string, number, number][]][]];
+export function packSegments(segments: Segment[]): string {
+  const cs = (s: number) => Math.round(s * 100);
+  const packed: Packed = [1, segments.map(sg => [sg.speaker, sg.words.map(w => [w.text, cs(w.start), cs(w.end)] as [string, number, number])])];
+  return JSON.stringify(packed);
+}
+export function unpackSegments(text: string, idPrefix = "r"): Segment[] {
+  const [v, segs] = JSON.parse(text) as Packed;
+  if (v !== 1) throw new Error("Unknown transcript format");
+  return segs.filter(([, ws]) => ws.length).map(([speaker, ws], i) => {
+    const words = ws.map(([t, s, e]) => ({ text: t, start: s / 100, end: e / 100, speaker }));
+    return { id: `${idPrefix}${i}`, speaker, start: words[0].start, end: words[words.length - 1].end, words, final: true };
+  });
+}

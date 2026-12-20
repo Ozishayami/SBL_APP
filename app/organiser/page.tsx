@@ -18,6 +18,11 @@ export default function OrganiserHome() {
           <span className="row-body"><strong>Members</strong><span className="row-text">Add members, reset passwords, make organisers</span></span>
           <ChevronRight size={18} className="muted" />
         </Link>
+      </li><li>
+        <Link className="row" href="/organiser/live">
+          <span className="row-body"><strong>Live audio</strong><span className="row-text">Stream set-up, on-air session, recordings and transcripts</span></span>
+          <ChevronRight size={18} className="muted" />
+        </Link>
       </li></ul>
     </section>
     <section className="section">

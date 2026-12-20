@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { events, fmtTime, getEvent, getSession, recordings, speakersFor } from "@/lib/data";
+import { usePlayer } from "@/components/player";
+import { EventMark, SampleNote } from "@/components/ui";
+import { ChevronLeft, LockIcon, PauseIcon, PlayIcon, TranscriptIcon } from "@/components/icons";
+
+export default function RecordingsPage() {
+  const { load, track, playing, toggle } = usePlayer();
+  const [filter, setFilter] = useState("all");
+  const list = recordings.filter(r => filter === "all" || r.eventSlug === filter);
+  const featured = recordings[0];
+  const fev = getEvent(featured.eventSlug)!;
+
+  return <main className="page">
+    <header className="page-top">
+      <Link href="/explore" className="round-btn" aria-label="Back"><ChevronLeft /></Link>
+    </header>
+    <h1 className="title-lg">Recordings</h1>
+    <p className="lede">Replays of past sessions, with transcripts and subtitles.</p>
+
+    <Link href={`/listen/${featured.id}`} className="feature" style={{ "--hue": fev.hue } as React.CSSProperties}>
+      <span className="kicker">Recently added</span>
+      <h2>{featured.title}</h2>
+      <p>{fev.title}</p>
+      <span className="feature-foot"><span className="btn primary small"><PlayIcon size={14} />Play</span><small>{fmtTime(featured.durationSec)}</small></span>
+    </Link>
+
+    <div className="chips">
+      <button className={filter === "all" ? "chip on" : "chip"} onClick={() => setFilter("all")}>All</button>
+      {events.filter(e => recordings.some(r => r.eventSlug === e.slug)).map(e => <button key={e.slug} className={filter === e.slug ? "chip on" : "chip"} onClick={() => setFilter(e.slug)}>{e.shortTitle}</button>)}
+    </div>
+
+    <ul className="list">
+      {list.map(r => {
+        const ev = getEvent(r.eventSlug)!;
+        const s = getSession(r.sessionId)!;
+        const active = track?.id === r.id;
+        const pct = r.progressSec / r.durationSec;
+        return <li key={r.id} className="rec-row">
+          <Link href={`/listen/${r.id}`} className="rec-main">
+            <EventMark event={ev} size={52} />
+            <span className="row-body">
+              <strong>{r.title}</strong>
+              <span className="row-text">{speakersFor(s).map(x => x.name).join(", ") || ev.shortTitle}</span>
+              <span className="rec-meta">
+                <span>{r.dateLabel}</span><span>{fmtTime(r.durationSec)}</span>
+                {r.hasTranscript && <span className="meta-icon"><TranscriptIcon size={13} />Transcript</span>}
+                {r.attendeesOnly && <span className="meta-icon"><LockIcon size={12} />Attendees</span>}
+              </span>
+              {pct > 0 && <span className="bar"><i style={{ width: `${pct * 100}%` }} /></span>}
+            </span>
+          </Link>
+          <button className="progress-play" style={{ "--p": active ? 1 : pct } as React.CSSProperties} onClick={() => active ? toggle() : load(r.id)} aria-label={active && playing ? "Pause" : `Play ${r.title}`}>
+            {active && playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+          </button>
+        </li>;
+      })}
+    </ul>
+    <SampleNote>Sample recordings. Attendee-only access will be enforced once verification is added.</SampleNote>
+  </main>;
+}

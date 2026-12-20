@@ -1,0 +1,81 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { events, recordings, sessions, speakers, getEvent, fmtTime } from "@/lib/data";
+import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
+import { SearchIcon } from "@/components/icons";
+
+export default function ExplorePage() {
+  const [q, setQ] = useState("");
+  const term = q.trim().toLowerCase();
+  const conferences = events.filter(e => e.kind === "conference");
+  const webinars = events.filter(e => e.kind === "webinar");
+
+  return <main className="page">
+    <header className="page-top"><h1>Explore</h1></header>
+    <label className="search">
+      <SearchIcon size={18} />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Events, sessions, speakers" aria-label="Search" />
+    </label>
+
+    {term ? <SearchResults term={term} /> : <>
+      <div className="tiles">
+        <Link href="#conferences" className="tile"><b>{conferences.length}</b><span>Conferences</span></Link>
+        <Link href="#webinars" className="tile"><b>{webinars.length}</b><span>Webinars</span></Link>
+        <Link href="/recordings" className="tile"><b>{recordings.length}</b><span>Recordings</span></Link>
+        <Link href="#speakers" className="tile"><b>{speakers.length}</b><span>Speakers</span></Link>
+      </div>
+
+      <section className="section" id="conferences">
+        <SectionHeader title="Conferences" />
+        <div className="hscroll cards">{conferences.map(e => <EventCard key={e.slug} slug={e.slug} />)}</div>
+      </section>
+
+      <section className="section" id="webinars">
+        <SectionHeader title="Webinars" sub="Hosted on Zoom and Google Meet" />
+        <div className="hscroll cards">{webinars.map(e => <EventCard key={e.slug} slug={e.slug} />)}</div>
+      </section>
+
+      <section className="section">
+        <SectionHeader title="Recordings" href="/recordings" />
+        <ul className="list">{recordings.slice(0, 3).map(r => {
+          const ev = getEvent(r.eventSlug)!;
+          return <li key={r.id}><Link href={`/listen/${r.id}`} className="row">
+            <EventMark event={ev} size={44} />
+            <span className="row-body"><strong>{r.title}</strong><span className="row-text">{ev.shortTitle} · {fmtTime(r.durationSec)}</span></span>
+          </Link></li>;
+        })}</ul>
+      </section>
+
+      <section className="section" id="speakers">
+        <SectionHeader title="Speakers" />
+        <div className="hscroll speakers">{speakers.map(s => <Link key={s.id} href={`/speakers/${s.id}`} className="speaker-tile">
+          <Avatar speaker={s} size={64} /><strong>{s.name}</strong><small>{s.role}</small>
+        </Link>)}</div>
+      </section>
+      <SampleNote />
+    </>}
+  </main>;
+}
+
+function EventCard({ slug }: { slug: string }) {
+  const e = getEvent(slug)!;
+  return <Link href={`/events/${slug}`} className="event-card" style={{ "--hue": e.hue } as React.CSSProperties}>
+    <div className="event-card-top"><EventMark event={e} size={44} /><StatusPill status={e.status} /></div>
+    <strong>{e.title}</strong>
+    <small>{e.dateLabel} · {e.venue}</small>
+  </Link>;
+}
+
+function SearchResults({ term }: { term: string }) {
+  const ev = events.filter(e => e.title.toLowerCase().includes(term));
+  const se = sessions.filter(s => `${s.title} ${s.topic}`.toLowerCase().includes(term));
+  const sp = speakers.filter(s => `${s.name} ${s.role}`.toLowerCase().includes(term));
+  if (!ev.length && !se.length && !sp.length) return <p className="empty">No results for “{term}”.</p>;
+  return <ul className="list">
+    {ev.map(e => <li key={e.slug}><Link href={`/events/${e.slug}`} className="row"><EventMark event={e} size={40} /><span className="row-body"><strong>{e.title}</strong><span className="row-text">Event · {e.dateLabel}</span></span></Link></li>)}
+    {se.map(s => { const e = getEvent(s.eventSlug)!; return <li key={s.id}><Link href={`/events/${e.slug}`} className="row"><EventMark event={e} size={40} /><span className="row-body"><strong>{s.title}</strong><span className="row-text">Session · {e.shortTitle} · {s.start}</span></span></Link></li>; })}
+    {sp.map(s => <li key={s.id}><Link href={`/speakers/${s.id}`} className="row"><Avatar speaker={s} size={40} /><span className="row-body"><strong>{s.name}</strong><span className="row-text">Speaker · {s.role}</span></span></Link></li>)}
+  </ul>;
+}

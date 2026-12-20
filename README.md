@@ -3,7 +3,25 @@
 A dedicated single-organization NBA Section on Business Law digital events experience.
 
 ## Current state
-**Phase 0 prototype:** responsive Next.js event catalogue and individual event details with clearly marked **placeholder** content. This is not yet a functioning registration, live audio, or check-in system.
+**UI design phase (branch `claude/sbl-ui-design`):** dark-first, mobile-first conference companion screens built on a shared design system. All events, speakers, recordings and transcripts are **sample content** (`lib/data.ts`). Audio playback is simulated unless `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` is set for a live session. No authentication, Supabase, Mux or transcription provider is connected yet.
+
+### Screens
+| Route | Screen |
+| --- | --- |
+| `/` | Home — live-now rings, continue listening, calendar strip, latest activities |
+| `/listen/[id]` | Full-screen audio player (live session id or recording id), with slides view |
+| `/listen/[id]/transcript` | Live / recorded transcript reader with search and follow-along |
+| `/events/[slug]` | Event and programme — day tabs, track filters, timeline agenda, speakers |
+| `/recordings` | Recordings library |
+| `/profile` | Attendee profile, conference pass, privacy & networking settings |
+| `/explore`, `/calendar`, `/notifications`, `/speakers/[id]` | Supporting screens |
+
+Native audio sessions and external webinars (Zoom / Google Meet) share one event model (`delivery: "native" | "external"`). Screenshots are in `docs/screens/`.
+
+### Code layout
+- `app/globals.css` — design tokens and all component styles
+- `components/` — app shell (bottom nav + mini player), player state, icons, UI primitives
+- `lib/data.ts` — typed sample data, including a word-timed transcript shape for the future JSONL pipeline
 
 ## Vercel (recommended for testing)
 1. Import `Ozishayami/SBL_APP` into Vercel using **Add New → Project**.
@@ -29,28 +47,6 @@ The web-first starter allows immediate Vercel preview testing. A dedicated Expo 
 
 **Disclaimer:** Independent product prototype, not an official NBA-SBL service.
 
-## Conference preview — no authentication
+## Live audio on Vercel
 
-Visit `/conference` to test:
-- Select sessions from the agenda.
-- View associated presenter biography placeholders.
-- Navigate sample presentation slides with Previous/Next.
-- Play conference audio **after** a real stream is configured.
-
-### Live audio on Vercel
-
-In Vercel Project Settings → Environment Variables, add:
-
-```text
-NEXT_PUBLIC_CONFERENCE_AUDIO_URL=https://your-audio-provider.example/live.mp3
-```
-
-Redeploy the preview after adding the variable. The URL **must be public and browser-playable over HTTPS**, ideally a continuously served MP3 or AAC stream. HLS `.m3u8` playback depends on browser support and is not implemented universally in this starter. Vercel serves the web player; a dedicated streaming service or broadcast server supplies the live audio. The player does not originate a broadcast.
-
-The stream URL is exposed in the browser. **Never place a private token, password, or broadcaster secret in it.** For private streams, introduce a server-side token issuing integration.
-
-### Content and synchronization
-
-Session and speaker demo records live in `lib/conference.ts`. Replace them with the official confirmed programme. Slides are rendered as a local illustrative deck and controlled independently on each device; they do **not** yet synchronize to a presenter. Production synchronization will require a shared live session state (e.g., Supabase Realtime) and an authorized presenter console.
-
-No authentication, registration, check-in, quiz, or real conference audio ingest has been built yet.
+In Vercel Project Settings → Environment Variables, add `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` (a public, browser-playable HTTPS MP3/AAC stream) and redeploy. Live sessions in the player then play that stream instead of the simulated clock. Never put a private token in this URL.

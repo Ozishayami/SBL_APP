@@ -1,0 +1,53 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { getEvent, fmtTime } from "@/lib/data";
+import { usePlayer } from "./player";
+import { EventMark } from "./ui";
+import { CalendarIcon, HomeIcon, PauseIcon, PlayIcon, SearchIcon, UserIcon } from "./icons";
+
+const TABS = [
+  { href: "/", label: "Home", Icon: HomeIcon },
+  { href: "/explore", label: "Explore", Icon: SearchIcon },
+  { href: "/calendar", label: "Calendar", Icon: CalendarIcon },
+  { href: "/profile", label: "Profile", Icon: UserIcon },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const immersive = path.startsWith("/listen");
+  const { track } = usePlayer();
+  return <div className={`shell ${track && !immersive ? "has-mini" : ""}`}>
+    <div className="screen">{children}</div>
+    {!immersive && <div className="dock">
+      <MiniPlayer />
+      <nav className="tabbar" aria-label="Main">
+        {TABS.map(({ href, label, Icon }) => {
+          const active = href === "/" ? path === "/" : path.startsWith(href);
+          return <Link key={href} href={href} className={active ? "tab active" : "tab"} aria-current={active ? "page" : undefined}>
+            <Icon size={23} /><span>{label}</span>
+          </Link>;
+        })}
+      </nav>
+    </div>}
+  </div>;
+}
+
+function MiniPlayer() {
+  const { track, playing, position, toggle } = usePlayer();
+  if (!track) return null;
+  const event = getEvent(track.session.eventSlug);
+  const pct = track.kind === "live" ? 100 : (position / track.duration) * 100;
+  return <div className="mini">
+    <Link href={`/listen/${track.id}`} className="mini-main" aria-label={`Open player: ${track.title}`}>
+      {event && <EventMark event={event} size={40} />}
+      <span className="mini-text">
+        <strong>{track.title}</strong>
+        <small>{track.kind === "live" ? <><i className="live-dot" /> Live · {event?.shortTitle}</> : `${fmtTime(track.duration - position)} left`}</small>
+      </span>
+    </Link>
+    <button className="mini-btn" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>{playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}</button>
+    <span className="mini-progress" style={{ width: `${pct}%` }} />
+  </div>;
+}

@@ -1,0 +1,71 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { recordings, getEvent } from "@/lib/data";
+import { EventMark, SampleNote, SectionHeader } from "@/components/ui";
+import { ChevronRight, LinkedInIcon, QrIcon } from "@/components/icons";
+
+export default function ProfilePage() {
+  const [discoverable, setDiscoverable] = useState(true);
+  const [showLinkedIn, setShowLinkedIn] = useState(true);
+  const [reminders, setReminders] = useState(true);
+
+  return <main className="page">
+    <header className="page-top"><h1>Profile</h1></header>
+
+    <section className="profile-card">
+      <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "hsl(152 30% 24%)", color: "hsl(152 60% 82%)" }}>AA</span>
+      <h2>Attendee Name</h2>
+      <p>Associate · Firm name</p>
+      <p className="muted small">Lagos · Business Law</p>
+      <div className="hero-actions">
+        <button className="btn"><LinkedInIcon size={16} />LinkedIn</button>
+        <button className="btn">Edit profile</button>
+      </div>
+    </section>
+
+    <section className="badge-card">
+      <QrIcon size={40} />
+      <div><strong>Conference pass</strong><small>Show at check-in · Annual Conference</small></div>
+      <ChevronRight size={18} />
+    </section>
+
+    <div className="stats">
+      <div><b>3</b><small>Events attended</small></div>
+      <div><b>{recordings.length}</b><small>Recordings</small></div>
+      <div><b>12</b><small>Connections</small></div>
+    </div>
+
+    <section className="section">
+      <SectionHeader title="My events" />
+      <ul className="list">
+        {["annual-conference", "fintech-webinar"].map(slug => {
+          const e = getEvent(slug)!;
+          return <li key={slug}><Link href={`/events/${slug}`} className="row">
+            <EventMark event={e} size={44} />
+            <span className="row-body"><strong>{e.title}</strong><span className="row-text">{e.dateLabel} · Checked in</span></span>
+            <ChevronRight size={18} className="muted" />
+          </Link></li>;
+        })}
+      </ul>
+    </section>
+
+    <section className="section">
+      <SectionHeader title="Privacy & networking" />
+      <div className="settings">
+        <Toggle label="Discoverable to attendees" hint="Other attendees can find your profile" on={discoverable} set={setDiscoverable} />
+        <Toggle label="Show LinkedIn link" hint="Let attendees connect with you on LinkedIn" on={showLinkedIn} set={setShowLinkedIn} />
+        <Toggle label="Session reminders" hint="Notify me before followed sessions start" on={reminders} set={setReminders} />
+      </div>
+    </section>
+    <SampleNote>Sample profile. Sign-in and attendee verification are not built yet.</SampleNote>
+  </main>;
+}
+
+function Toggle({ label, hint, on, set }: { label: string; hint: string; on: boolean; set: (v: boolean) => void }) {
+  return <label className="setting">
+    <span><strong>{label}</strong><small>{hint}</small></span>
+    <input type="checkbox" role="switch" checked={on} onChange={e => set(e.target.checked)} className="switch" />
+  </label>;
+}

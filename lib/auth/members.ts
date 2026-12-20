@@ -30,8 +30,17 @@ export async function checkPassword(pw: string, stored: string): Promise<boolean
 const WORDS = "amber anchor atlas beacon cedar coral delta ember falcon harbor island jasper kite lagoon maple meadow nova onyx orbit pebble quartz raven river sable summit tango tide velvet willow zephyr".split(" ");
 export const generatePassword = () => `${WORDS[randomInt(WORDS.length)]}-${WORDS[randomInt(WORDS.length)]}-${randomInt(1000, 10000)}`;
 
-export type Member = { id: string; username: string; name: string; role: Role; active: boolean; createdAt: number; sessionVersion: number };
-type MemberRow = Row & { username: string; name: string; role: Role; password_hash: string; active: boolean; created_at: number; session_version: number };
+/** Public speaker profile shown in the programme when the member speaks at a session. */
+export type Profile = { title?: string; organization?: string; bio?: string };
+export type Member = { id: string; username: string; name: string; role: Role; active: boolean; createdAt: number; sessionVersion: number; profile: Profile };
+
+export function cleanProfile(p: unknown): Profile {
+  const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+  const str = (v: unknown, n: number) => typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined;
+  return { title: str(o.title, 120), organization: str(o.organization, 160), bio: str(o.bio, 2000) };
+}
+const parseProfile = (s: unknown): Profile => { try { return typeof s === "string" ? cleanProfile(JSON.parse(s)) : {}; } catch { return {}; } };
+type MemberRow = Row & { username: string; name: string; role: Role; password_hash: string; active: boolean; created_at: number; session_version: number; profile?: string | null };
 
 export const normaliseUsername = (u: string) => u.trim().toLowerCase();
 export const validUsername = (u: string) => /^[a-z0-9][a-z0-9._-]{2,39}$/.test(u);
@@ -39,7 +48,7 @@ export const MIN_PASSWORD = 8;
 
 const TABLE = "members";
 const idFor = (username: string) => rowId("member", normaliseUsername(username));
-const toMember = (r: MemberRow): Member => ({ id: r.$id, username: r.username, name: r.name, role: r.role, active: r.active, createdAt: r.created_at, sessionVersion: r.session_version });
+const toMember = (r: MemberRow): Member => ({ id: r.$id, username: r.username, name: r.name, role: r.role, active: r.active, createdAt: r.created_at, sessionVersion: r.session_version, profile: parseProfile(r.profile) });
 
 // Server memory fallback when Appwrite isn't configured (local development only).
 const mem = new Map<string, MemberRow>();
@@ -88,7 +97,7 @@ export async function createMember(input: { username: string; name: string; role
   return { ok: true, member: toMember({ $id: id, ...row } as MemberRow) };
 }
 
-export type MemberPatch = { name?: string; role?: Role; active?: boolean; password?: string };
+export type MemberPatch = { name?: string; role?: Role; active?: boolean; password?: string; profile?: Profile };
 
 export async function updateMember(id: string, patch: MemberPatch): Promise<CreateResult> {
   const row = await rowById(id);
@@ -96,6 +105,7 @@ export async function updateMember(id: string, patch: MemberPatch): Promise<Crea
   const data: Partial<MemberRow> = {};
   if (patch.name !== undefined) { const n = patch.name.trim().slice(0, 120); if (!n) return { ok: false, status: 400, error: "Enter the member's name." }; data.name = n; }
   if (patch.role !== undefined) data.role = patch.role;
+  if (patch.profile !== undefined) data.profile = JSON.stringify(cleanProfile(patch.profile));
   if (patch.active !== undefined) data.active = patch.active;
   if (patch.password !== undefined) {
     if (patch.password.length < MIN_PASSWORD) return { ok: false, status: 400, error: `Password must be at least ${MIN_PASSWORD} characters.` };

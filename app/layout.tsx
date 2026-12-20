@@ -2,6 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { PlayerProvider } from "@/components/player";
 import { AppShell } from "@/components/app-shell";
+import { ProgrammeProvider } from "@/components/programme";
+import { loadProgramme, publicProgramme } from "@/lib/programme-store";
+import { COOKIE, verifySession } from "@/lib/auth/session";
+import { SAMPLE_PROGRAMME } from "@/lib/data";
+import { cookies } from "next/headers";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -13,12 +18,17 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0a0b10" }], width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const signedIn = Boolean(await verifySession((await cookies()).get(COOKIE)?.value));
+  const full = await loadProgramme().catch(e => { console.error("programme", e); return SAMPLE_PROGRAMME; });
+  const programme = signedIn ? full : publicProgramme(full);
   return <html lang="en" className={inter.variable}>
     <body>
-      <PlayerProvider>
-        <AppShell>{children}</AppShell>
-      </PlayerProvider>
+      <ProgrammeProvider initial={programme} signedIn={signedIn}>
+        <PlayerProvider>
+          <AppShell>{children}</AppShell>
+        </PlayerProvider>
+      </ProgrammeProvider>
     </body>
   </html>;
 }

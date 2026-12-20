@@ -1,29 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { activities, events, getEvent, getSession, liveSessions, fmtTime, type Activity } from "@/lib/data";
+import { activities, events, getEvent, getSession, isSampleProgramme, liveSessions, fmtTime, type Activity } from "@/lib/data";
+import { useProgramme } from "@/components/programme";
 import { continueListening, usePlayer } from "@/components/player";
 import { EventMark, SectionHeader, SampleNote } from "@/components/ui";
 import { BellIcon, HeadphonesIcon, MegaphoneIcon, MoreIcon, PauseIcon, PlayIcon, SlidesIcon, TranscriptIcon } from "@/components/icons";
 
 export default function HomePage() {
+  useProgramme(); // re-render when the programme changes
   return <main className="page">
     <header className="page-top">
       <h1>Home</h1>
       <Link href="/notifications" className="round-btn" aria-label="Notifications"><BellIcon /><i className="badge-dot" /></Link>
     </header>
     <LiveNow />
-    <ContinueListening />
-    <CalendarStrip />
-    <Activities />
-    <SampleNote />
+    {continueListening().length > 0 && <ContinueListening />}
+    {isSampleProgramme && <CalendarStrip />}
+    {activities.length > 0 && <Activities />}
+    {isSampleProgramme && <SampleNote />}
   </main>;
 }
 
 function LiveNow() {
   const live = liveSessions();
   return <section className="section">
-    <SectionHeader title="Live now" sub={`${live.length} sessions broadcasting`} />
+    <SectionHeader title="Live now" sub={live.length ? `${live.length} ${live.length === 1 ? "session" : "sessions"} broadcasting` : "Nothing live right now"} />
     <div className="hscroll rings">
       {live.map(s => {
         const ev = getEvent(s.eventSlug)!;
@@ -83,7 +85,7 @@ function CalendarStrip() {
     <div className="hscroll cal">
       {days.map((day, i) => <Link href="/calendar" key={i} className={i === 0 ? "cal-day today" : "cal-day"}>
         <div className="cal-top"><b>{day.d}</b><span>{day.m}</span></div>
-        {day.ids.slice(0, 2).map(id => {
+        {day.ids.filter(id => getSession(id)).slice(0, 2).map(id => {
           const s = getSession(id)!; const ev = getEvent(s.eventSlug)!;
           return <div key={id} className="cal-ev"><EventMark event={ev} size={26} /><span>{ev.shortTitle}</span></div>;
         })}

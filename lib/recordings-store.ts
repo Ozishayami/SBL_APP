@@ -4,6 +4,7 @@ import { audioRenditionReady, getAsset, listLiveAssets, pickPlayback, playbackUr
 import { transcribeUrl } from "@/lib/transcript/deepgram";
 import { packSegments, unpackSegments, type Segment } from "@/lib/transcript/model";
 import { getSession } from "@/lib/data";
+import { loadProgramme } from "@/lib/programme-store";
 
 /**
  * Real recordings (Mux assets from the conference live stream), linked to the
@@ -85,6 +86,7 @@ export async function upsertFromAsset(a: MuxAsset): Promise<StoredRecording> {
     return toRec({ ...existing, ...live, audio_ready: existing.audio_ready || live.audio_ready });
   }
   const onAir = await getOnAir();
+  await loadProgramme();
   const sessionId = onAir.sessionId && getSession(onAir.sessionId) ? onAir.sessionId : null;
   const row = {
     asset_id: a.id, session_id: sessionId, title: null, ...live,
@@ -108,6 +110,7 @@ export async function updateRecording(id: string, p: RecordingPatch): Promise<St
   const r = await getRec(id);
   if (!r) return null;
   const data: Partial<RecordingRow> = {};
+  if (p.sessionId !== undefined) await loadProgramme();
   if (p.sessionId !== undefined) data.session_id = p.sessionId && getSession(p.sessionId) ? p.sessionId : null;
   if (p.title !== undefined) data.title = p.title?.trim().slice(0, 200) || null;
   if (p.hidden !== undefined) data.hidden = p.hidden;

@@ -13,6 +13,8 @@ const REPLAY = buildReplay(sampleSegments);
 import { usePlayer, resolveTrack } from "@/components/player";
 import { useTrackTranscript } from "@/components/transcript-source";
 import { useDisplay } from "@/components/display";
+import { SlideImage } from "@/components/slides";
+import { useProgramme } from "@/components/programme";
 import { Avatar, EventMark } from "@/components/ui";
 import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, SparkIcon, TranscriptIcon, UserIcon } from "@/components/icons";
 
@@ -40,6 +42,12 @@ export default function PlayerPage() {
   const clock = source.sample ? p.position % SAMPLE_LOOP : p.position;
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
   const labelled = useLabelledSegments(live ? stateAt(REPLAY, clock) : source.segments, labels);
+  const { refresh } = useProgramme();
+  useEffect(() => { // live: pick up slides as soon as organisers make them live
+    if (!live) return;
+    const t = setInterval(() => { if (!document.hidden) refresh(false); }, 15_000);
+    return () => clearInterval(t);
+  }, [live, refresh]);
   const { state: screen } = useDisplay(live && view === "slides" ? track?.session.id : undefined, 3000);
   const presenterSlide = screen?.slide;
   useEffect(() => { if (follow && presenterSlide !== undefined) setSlide(presenterSlide); }, [follow, presenterSlide]);
@@ -71,13 +79,16 @@ export default function PlayerPage() {
       <EventMark event={event} size={132} />
       {live && (p.offline ? <span className="art-live off">OFF AIR</span> : <span className="art-live"><i className="live-dot" />LIVE</span>)}
     </div> : <div className="slide-stage">
-      <div className="slide-card">
+      {slides[slide].image ? <div className="slide-card image">
+        <SlideImage slide={slides[slide]} />
+        <span className="slide-num">{slide + 1} / {slides.length}</span>
+      </div> : <div className="slide-card">
         <span className="slide-eyebrow">{track.session.title.toUpperCase()} · SAMPLE</span>
         <h3>{slides[slide].title}</h3>
         <p>{slides[slide].body}</p>
         <div className="slide-tags">{slides[slide].highlights.map(h => <span key={h}>{h}</span>)}</div>
         <span className="slide-num">{slide + 1} / {slides.length}</span>
-      </div>
+      </div>}
       <div className="slide-nav">
         <button onClick={() => go(Math.max(0, slide - 1))} disabled={slide === 0} aria-label="Previous slide"><ChevronLeft size={18} /></button>
         {live

@@ -11,11 +11,12 @@ const deny = () => NextResponse.json({ error: "Organisers only." }, { status: 40
 export const PATCH = safe(async (req: Request, { params }: Ctx) => {
   if (!(await isOrganiser(req))) return deny();
   const { mid } = await params;
-  const b = await req.json().catch(() => ({})) as { name?: unknown; role?: unknown; active?: unknown; password?: unknown; resetPassword?: unknown };
+  const b = await req.json().catch(() => ({})) as { name?: unknown; role?: unknown; active?: unknown; password?: unknown; resetPassword?: unknown; profile?: unknown };
   const patch: MemberPatch = {};
   if (typeof b.name === "string") patch.name = b.name;
   if (b.role === "member" || b.role === "organiser") patch.role = b.role;
   if (typeof b.active === "boolean") patch.active = b.active;
+  if (b.profile && typeof b.profile === "object") patch.profile = b.profile as MemberPatch["profile"];
   let shown: string | undefined;
   if (b.resetPassword === true) patch.password = shown = generatePassword();
   else if (typeof b.password === "string" && b.password) patch.password = shown = b.password;

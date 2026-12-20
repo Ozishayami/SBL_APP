@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/data";
+import { loadProgramme } from "@/lib/programme-store";
 import { isOrganiser } from "@/lib/admin";
 import { attendeeView, organiserView } from "@/lib/interact/qa";
 import { deviceId, interactPersistent, qaAsk, readBoard } from "@/lib/interact/store";
@@ -11,6 +12,7 @@ const noStore = { headers: { "Cache-Control": "no-store" } };
 
 /** Attendees get their view; organisers asking for ?view=organiser get everything. */
 export const GET = safe(async (req: Request, { params }: Ctx) => {
+  await loadProgramme();
   const { id } = await params;
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
   const wantsOrganiser = new URL(req.url).searchParams.get("view") === "organiser";
@@ -22,6 +24,7 @@ export const GET = safe(async (req: Request, { params }: Ctx) => {
 });
 
 export const POST = safe(async (req: Request, { params }: Ctx) => {
+  await loadProgramme();
   const { id } = await params;
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
   const dev = deviceId(req);

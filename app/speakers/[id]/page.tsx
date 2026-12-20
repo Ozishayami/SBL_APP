@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEvent, sessions, speakers, getSpeaker } from "@/lib/data";
+import { loadProgramme } from "@/lib/programme-store";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, LinkedInIcon } from "@/components/icons";
 
-export function generateStaticParams() {
-  return speakers.map(s => ({ id: s.id }));
-}
-
 export default async function SpeakerPage({ params }: { params: Promise<{ id: string }> }) {
+  await loadProgramme();
   const { id } = await params;
   const sp = getSpeaker(id);
   if (!sp) notFound();

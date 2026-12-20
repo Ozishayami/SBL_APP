@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { events, sessionsFor } from "@/lib/data";
+import { loadProgramme } from "@/lib/programme-store";
 import { quizzes } from "@/lib/interact/sample-quizzes";
 import { ChevronRight } from "@/components/icons";
 import { OrganiserAccount } from "./account";
@@ -7,13 +8,19 @@ import { OrganiserAccount } from "./account";
 export const metadata = { title: "Organiser · NBA-SBL" };
 
 /** Organiser dashboard. Only signed-in organisers reach /organiser (see middleware). */
-export default function OrganiserHome() {
+export default async function OrganiserHome() {
+  await loadProgramme();
   return <main className="page organiser">
     <header className="page-top"><h1>Organiser</h1></header>
     <p className="lede">Manage members, moderate Q&amp;A, name transcript speakers and host live quizzes. Changes reach attendees within seconds.</p>
     <OrganiserAccount />
     <section className="section">
       <ul className="list"><li>
+        <Link className="row" href="/organiser/programme">
+          <span className="row-body"><strong>Programme</strong><span className="row-text">Events, sessions, speakers and their slides</span></span>
+          <ChevronRight size={18} className="muted" />
+        </Link>
+      </li><li>
         <Link className="row" href="/organiser/members">
           <span className="row-body"><strong>Members</strong><span className="row-text">Add members, reset passwords, make organisers</span></span>
           <ChevronRight size={18} className="muted" />
@@ -46,6 +53,7 @@ export default function OrganiserHome() {
               <Link className="chip" href={`/organiser/sessions/${s.id}/qa`}>Q&amp;A</Link>
               <Link className="chip" href={`/organiser/sessions/${s.id}/speakers`}>Speakers</Link>
               <Link className="chip" href={`/organiser/sessions/${s.id}/display`}>Screen</Link>
+              <Link className="chip" href={`/present/${s.id}`}>Slides</Link>
             </span>
           </div>
         </li>)}</ul>

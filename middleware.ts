@@ -40,6 +40,9 @@ export async function middleware(req: NextRequest) {
   }
   if (PUBLIC_PAGES.some(r => r.test(pathname)) || PUBLIC_API.some(r => r.test(pathname))) return done(NextResponse.next());
 
+  // Scripts: /api/admin with a bearer token goes to the route, which checks ADMIN_TOKEN itself.
+  if (!session && pathname.startsWith("/api/admin/") && /^Bearer\s+\S/i.test(req.headers.get("authorization") ?? "")) return done(NextResponse.next());
+
   if (!session) {
     if (isApi) return done(NextResponse.json({ error: "Sign in required." }, { status: 401 }));
     const to = new URL("/signin", req.url);

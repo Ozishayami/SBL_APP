@@ -143,7 +143,7 @@ Vercel env (server only): `SESSION_SECRET` (long random value). Without it, a ke
 
 Appwrite Cloud project **NBA SBL App** (Frankfurt), database `sbl`. Full schema: `docs/appwrite-schema.md`.
 
-- Only the app's server talks to Appwrite, with an API key limited to `rows.read` + `rows.write`. Tables have no public permissions, so phones can't read the database directly (this keeps quiz answers secret until the reveal and device ids private).
+- Only the app's server talks to Appwrite, with an API key limited to `rows.read`, `rows.write`, `files.read` and `files.write` (slide images). Tables have no public permissions, so phones can't read the database directly (this keeps quiz answers secret until the reveal and device ids private).
 - Votes, quiz players and answers are one row each with a deterministic id, so two phones writing at the same moment can't overwrite each other, and a second vote or answer is rejected by the database. Quiz scores are computed from the answers, never stored as totals.
 - Tested against the live project: full Q&A and two-player quiz in the browser, data kept across a server restart, and simultaneous duplicate answers or votes from one phone rejected (one accepted, the rest refused).
 - Server env vars: `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, optional `APPWRITE_ENDPOINT` (default Frankfurt) and `APPWRITE_DATABASE_ID` (default `sbl`).

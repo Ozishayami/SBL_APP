@@ -75,3 +75,30 @@ export const isConflict = (e: unknown) => e instanceof AppwriteError && e.status
 
 /** Deterministic row id (≤ 36 chars) so a unique pair can't be written twice. */
 export const rowId = (...parts: (string | number)[]) => "h" + createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 32);
+
+// ---------- Storage (private buckets, server key only) ----------
+const storageHeaders = () => ({ "X-Appwrite-Project": process.env.APPWRITE_PROJECT_ID!, "X-Appwrite-Key": process.env.APPWRITE_API_KEY! });
+
+export async function uploadFile(bucket: string, fileId: string, bytes: Uint8Array, type: string, name: string): Promise<void> {
+  const fd = new FormData();
+  fd.append("fileId", fileId);
+  fd.append("file", new Blob([bytes as BlobPart], { type }), name);
+  const res = await fetch(`${endpoint()}/storage/buckets/${bucket}/files`, { method: "POST", headers: storageHeaders(), body: fd, cache: "no-store" });
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({})) as { message?: string; type?: string };
+    throw new AppwriteError(res.status, j.type ?? "", `Appwrite storage ${res.status} ${j.type ?? ""}: ${j.message ?? ""}`.slice(0, 300));
+  }
+}
+
+/** Raw file response (body + content type), or null if missing. */
+export async function viewFile(bucket: string, fileId: string): Promise<Response | null> {
+  const res = await fetch(`${endpoint()}/storage/buckets/${bucket}/files/${encodeURIComponent(fileId)}/view`, { headers: storageHeaders(), cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new AppwriteError(res.status, "", `Appwrite storage ${res.status}`);
+  return res;
+}
+
+export async function deleteFile(bucket: string, fileId: string): Promise<void> {
+  const res = await fetch(`${endpoint()}/storage/buckets/${bucket}/files/${encodeURIComponent(fileId)}`, { method: "DELETE", headers: storageHeaders(), cache: "no-store" });
+  if (!res.ok && res.status !== 404) throw new AppwriteError(res.status, "", `Appwrite storage ${res.status}`);
+}

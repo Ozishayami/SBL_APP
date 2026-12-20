@@ -1,8 +1,11 @@
 /**
- * SAMPLE DATA — illustrative only.
- * Every event, speaker, recording and transcript below is placeholder content
- * used to design the interface. None of it is an official NBA-SBL programme.
- * It will be replaced by database-backed data in later work packages.
+ * Programme data (events, sessions, speakers) and SAMPLE content.
+ *
+ * `events`, `sessions` and `speakers` are live bindings: they start as the
+ * sample programme below and are replaced by the organisers' real programme
+ * (Appwrite) via setProgramme() — on the server by loadProgramme(), in the
+ * browser by <ProgrammeProvider>. The sample shows only until the first real
+ * event is created. Recordings, activity and transcripts here remain samples.
  */
 import type { Segment } from "./transcript/model";
 
@@ -22,7 +25,8 @@ export type Speaker = {
   linkedin?: string;
 };
 
-export type Slide = { id: string; title: string; body: string; highlights: string[] };
+/** A slide: sample slides are text; uploaded decks are page images (`image`). */
+export type Slide = { id: string; title: string; body: string; highlights: string[]; image?: string; w?: number; h?: number };
 
 export type Session = {
   id: string;
@@ -39,6 +43,8 @@ export type Session = {
   platform?: ExternalPlatform;
   meetingUrl?: string;
   speakerIds: string[];
+  /** Per-session role label for each speaker, e.g. "Moderator". */
+  speakerRoles?: Record<string, string>;
   slides: Slide[];
   recordingId?: string;
 };
@@ -72,7 +78,7 @@ export type Recording = {
 export type TranscriptWord = { w: string; t: number };
 export type TranscriptParagraph = { speakerId: string; start: number; words: TranscriptWord[] };
 
-export const speakers: Speaker[] = [
+const SAMPLE_SPEAKERS_LIST: Speaker[] = [
   { id: "sp-1", name: "Speaker One", initials: "S1", role: "Keynote speaker", organization: "Organisation to be confirmed", hue: 222, bio: "Official biography will appear here once supplied by the NBA-SBL programme team. This profile is placeholder content." },
   { id: "sp-2", name: "Speaker Two", initials: "S2", role: "Panel moderator", organization: "Organisation to be confirmed", hue: 210, bio: "Moderator biography, credentials and professional links will appear here. Placeholder content." },
   { id: "sp-3", name: "Speaker Three", initials: "S3", role: "Panellist", organization: "Organisation to be confirmed", hue: 32, bio: "Panellist biography and professional background will appear here. Placeholder content." },
@@ -80,7 +86,7 @@ export const speakers: Speaker[] = [
   { id: "sp-5", name: "Speaker Five", initials: "S5", role: "Webinar host", organization: "Organisation to be confirmed", hue: 0, bio: "Webinar host biography will appear here. Placeholder content." },
 ];
 
-export const events: SblEvent[] = [
+const SAMPLE_EVENTS: SblEvent[] = [
   {
     slug: "annual-conference",
     kind: "conference",
@@ -145,7 +151,7 @@ const deck = (prefix: string, title: string): Slide[] => [
   { id: `${prefix}-3`, title: "Questions & discussion", body: "Submit questions from the session screen.", highlights: ["Q&A", "Next steps"] },
 ];
 
-export const sessions: Session[] = [
+const SAMPLE_SESSIONS: Session[] = [
   { id: "opening", eventSlug: "annual-conference", title: "Opening plenary", topic: "Welcome and the future of business law", day: 1, start: "09:00", end: "09:45", room: "Main auditorium", track: "Plenary", status: "ended", delivery: "native", speakerIds: ["sp-1"], slides: deck("opening", "Opening plenary"), recordingId: "rec-opening" },
   { id: "innovation", eventSlug: "annual-conference", title: "Business law & innovation", topic: "Emerging ideas in a changing commercial landscape", day: 1, start: "10:00", end: "11:00", room: "Main auditorium", track: "Panel", status: "live", delivery: "native", speakerIds: ["sp-2", "sp-3"], slides: deck("innovation", "Business law & innovation") },
   { id: "break-1", eventSlug: "annual-conference", title: "Networking break", topic: "Meet colleagues and reconnect", day: 1, start: "11:00", end: "11:30", room: "Networking lounge", track: "Break", status: "upcoming", delivery: "native", speakerIds: [], slides: [] },
@@ -158,7 +164,25 @@ export const sessions: Session[] = [
   { id: "ylf-open", eventSlug: "young-lawyers-forum", title: "Building a business law practice", topic: "Career paths for young lawyers", day: 1, start: "10:00", end: "11:00", room: "Main hall", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: ["sp-4"], slides: [] },
 ];
 
-export const recordings: Recording[] = [
+export type Programme = { events: SblEvent[]; sessions: Session[]; speakers: Speaker[]; sample: boolean; v: string };
+export const SAMPLE_PROGRAMME: Programme = { events: SAMPLE_EVENTS, sessions: SAMPLE_SESSIONS, speakers: SAMPLE_SPEAKERS_LIST, sample: true, v: "sample" };
+
+export let events: SblEvent[] = SAMPLE_EVENTS;
+export let sessions: Session[] = SAMPLE_SESSIONS;
+export let speakers: Speaker[] = SAMPLE_SPEAKERS_LIST;
+/** True while the sample programme is showing (no real events yet). */
+export let isSampleProgramme = true;
+export let programmeVersion = "sample";
+
+export function setProgramme(p: Programme) {
+  events = p.events; sessions = p.sessions; speakers = p.speakers;
+  isSampleProgramme = p.sample; programmeVersion = p.v;
+  recordings = p.sample ? SAMPLE_RECORDINGS : [];
+  activities = p.sample ? SAMPLE_ACTIVITIES : [];
+}
+export const currentProgramme = (): Programme => ({ events, sessions, speakers, sample: isSampleProgramme, v: programmeVersion });
+
+const SAMPLE_RECORDINGS: Recording[] = [
   { id: "rec-opening", sessionId: "opening", title: "Opening plenary", eventSlug: "annual-conference", durationSec: 2580, progressSec: 1210, dateLabel: "Today", hasTranscript: true, attendeesOnly: true },
   { id: "rec-arbitration", sessionId: "disputes", title: "Arbitration in practice (2025)", eventSlug: "annual-conference", durationSec: 3420, progressSec: 0, dateLabel: "12 Nov", hasTranscript: true, attendeesOnly: true },
   { id: "rec-data", sessionId: "fintech", title: "Data protection for businesses", eventSlug: "fintech-webinar", durationSec: 4105, progressSec: 3020, dateLabel: "28 Oct", hasTranscript: true, attendeesOnly: true },
@@ -167,7 +191,7 @@ export const recordings: Recording[] = [
 
 export type Activity = { id: string; eventSlug: string; kind: "recording" | "announcement" | "slides" | "transcript"; label: string; title: string; ago: string; unread: boolean };
 
-export const activities: Activity[] = [
+const SAMPLE_ACTIVITIES: Activity[] = [
   { id: "a1", eventSlug: "annual-conference", kind: "recording", label: "Recording", title: "Opening plenary is now available to attendees", ago: "35m", unread: true },
   { id: "a2", eventSlug: "annual-conference", kind: "slides", label: "Slides", title: "Business law & innovation — presentation slides published", ago: "1h", unread: true },
   { id: "a3", eventSlug: "fintech-webinar", kind: "announcement", label: "Announcement", title: "Webinar has started on Zoom — tap to join", ago: "2h", unread: false },
@@ -202,6 +226,10 @@ export const sampleSegments: Segment[] = sampleTranscript.map((p, i) => ({
   words: p.words.map(w => ({ text: w.w, start: w.t, end: w.t + 0.35, speaker: SAMPLE_SPEAKERS.indexOf(p.speakerId) })),
 }));
 export const SAMPLE_LOOP = 80;
+
+/** Sample recordings / activity only accompany the sample programme. */
+export let recordings: Recording[] = SAMPLE_RECORDINGS;
+export let activities: Activity[] = SAMPLE_ACTIVITIES;
 
 export const getEvent = (slug: string) => events.find(e => e.slug === slug);
 export const getSession = (id: string) => sessions.find(s => s.id === id);

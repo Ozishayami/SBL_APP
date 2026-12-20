@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export type Me = { username: string; name: string; role: "member" | "organiser" };
+export type Me = { id: string; username: string; name: string; role: "member" | "organiser" };
 
 /** The signed-in user (undefined while loading, null when signed out). */
 export function useMe(): Me | null | undefined {

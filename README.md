@@ -47,6 +47,21 @@ The web-first starter allows immediate Vercel preview testing. A dedicated Expo 
 
 **Disclaimer:** Independent product prototype, not an official NBA-SBL service.
 
-## Live audio on Vercel
+## Live audio with Mux (WP02)
 
-In Vercel Project Settings → Environment Variables, add `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` (a public, browser-playable HTTPS MP3/AAC stream) and redeploy. Live sessions in the player then play that stream instead of the simulated clock. Never put a private token in this URL.
+Flow: venue sound desk → encoder/laptop (RTMP) → Mux live stream → app plays HLS. Mux records each broadcast automatically.
+
+**Status:** code is in place but untested against a running broadcast. Mux refuses to create live streams on the **free plan**, so live streaming must be enabled on the Mux account first.
+
+Setup:
+1. Enable live streaming on the Mux account (paid plan / payment method).
+2. Create the stream once: `MUX_TOKEN_ID=… MUX_TOKEN_SECRET=… node scripts/create-live-stream.mjs` and note the printed `MUX_LIVE_STREAM_ID`. The script requests an audio-only stream (`audio_only`); check the printed value confirms it.
+3. Encoder: RTMP server `rtmps://global-live.mux.com:443/app`, stream key from the Mux dashboard (Live Streams → the stream). Keep the key private; it is never sent to the app.
+4. Vercel → Environment Variables (server only): `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`, `MUX_LIVE_STREAM_ID`.
+5. Mux → Settings → Webhooks → `https://<domain>/api/mux/webhook`; put the signing secret in `MUX_WEBHOOK_SECRET`.
+
+Routes: `GET /api/live/status` (broadcast state read from Mux, not the schedule), `GET /api/recordings` (recordings Mux made from the stream), `POST /api/mux/webhook` (signature-verified; refreshes cached Mux data).
+
+The player plays the Mux stream while the encoder is live (native HLS on iPhone, `hls.js` elsewhere) and shows **Off air** when the stream is configured but idle. With no stream configured it falls back to `NEXT_PUBLIC_CONFERENCE_AUDIO_URL`, then to simulated preview playback.
+
+Not yet: playback is public; attendee-only signed playback is WP05. Recording metadata is read from Mux, not stored in Supabase yet.

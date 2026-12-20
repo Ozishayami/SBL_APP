@@ -44,7 +44,7 @@ export default function PlayerPage() {
 
     {view === "cover" || !slides.length ? <div className="artwork">
       <EventMark event={event} size={132} />
-      {live && <span className="art-live"><i className="live-dot" />LIVE</span>}
+      {live && (p.offline ? <span className="art-live off">OFF AIR</span> : <span className="art-live"><i className="live-dot" />LIVE</span>)}
     </div> : <div className="slide-stage">
       <div className="slide-card">
         <span className="slide-eyebrow">{track.session.title.toUpperCase()} · SAMPLE</span>
@@ -77,7 +77,7 @@ export default function PlayerPage() {
     <div className="transport">
       <button className="rate" onClick={p.cycleRate} aria-label="Playback speed" disabled={live}>{p.rate}×</button>
       <button onClick={() => p.skip(-15)} aria-label="Back 15 seconds" disabled={live}><Back15 size={30} /></button>
-      <button className="play-big" onClick={p.toggle} aria-label={p.playing ? "Pause" : "Play"}>{p.playing ? <PauseIcon size={30} /> : <PlayIcon size={30} />}</button>
+      <button className="play-big" onClick={p.toggle} disabled={p.offline} aria-label={p.playing ? "Pause" : "Play"}>{p.playing ? <PauseIcon size={30} /> : <PlayIcon size={30} />}</button>
       <button onClick={() => p.skip(15)} aria-label="Forward 15 seconds" disabled={live}><Fwd15 size={30} /></button>
       <Link href={`/events/${event.slug}`} className="rate" aria-label="Programme"><ListIcon size={18} /></Link>
     </div>
@@ -95,6 +95,7 @@ export default function PlayerPage() {
       <p>{current.words.map(w => w.w).join(" ")}</p>
     </Link>
 
+    {p.offline && <p className="offline-note">The broadcast hasn&apos;t started yet. Audio will play here as soon as the venue goes live.</p>}
     {p.simulated && <p className="sample-note">Preview playback — no audio stream is connected. Sample content.</p>}
   </main>;
 }

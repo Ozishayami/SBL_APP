@@ -105,9 +105,9 @@ Participants select any passage in a transcript and tap **Highlight**. Highlight
 
 ## Q&A and live quizzes
 
-**Q&A** (`/sessions/{id}/qa`, from the player's Q&A button or the programme's live card): attendees ask questions (anonymously by default, or with a name), upvote others' questions, and sort by Top or New. Their own questions show "Awaiting review" until approved. The pinned question shows at the top as **Now answering**.
+**Q&A** (`/sessions/{id}/qa`, from the player's Q&A button or the programme's live card): attendees ask questions (anonymously by default, or with a name), upvote others' questions (one upvote each, tap again to take it back; there is no downvote), and sort by Top or New. A question is public the moment it is asked; there is no review first. The pinned question shows at the top as **Now answering**.
 
-Organisers moderate at `/organiser/sessions/{id}/qa`: approve, hide, **Answer now** (pins it; one at a time), mark answered, reopen. Switches: accepting questions on/off, review before showing on/off (on by default).
+Organisers manage questions at `/organiser/sessions/{id}/qa`: **Remove** (hides it from everyone; can be restored), **Answer now** (pins it; one at a time), mark answered, reopen. Switch: accepting questions on/off.
 
 **Live quizzes** are timed multiple-choice games for the room:
 

@@ -11,11 +11,11 @@ describe("Q&A", () => {
     expect(ask(b, { sessionId: "s", text: "x".repeat(281), deviceId: A })).toMatchObject({ ok: false });
     expect(ask(b, { sessionId: "s", text: 42, deviceId: A })).toMatchObject({ ok: false });
     const r = ask(b, { sessionId: "s", text: "  What does CAMA say?  ", name: "  ", deviceId: A });
-    expect(r.ok && r.question).toMatchObject({ text: "What does CAMA say?", name: null, status: "pending" });
+    expect(r.ok && r.question).toMatchObject({ text: "What does CAMA say?", name: null, status: "approved" }); // public immediately
   });
 
   it("rejects duplicates and rate limits per device", () => {
-    const b = newBoard({ moderated: false });
+    const b = newBoard();
     expect(ask(b, { sessionId: "s", text: "Same question", deviceId: A }, 0).ok).toBe(true);
     expect(ask(b, { sessionId: "s", text: "same  question", deviceId: A }, 1)).toMatchObject({ ok: false, status: 409 });
     expect(ask(b, { sessionId: "s", text: "Same question", deviceId: B }, 1).ok).toBe(true); // others may ask it too
@@ -29,36 +29,40 @@ describe("Q&A", () => {
     expect(ask(b, { sessionId: "s", text: "Anyone there?", deviceId: A }).ok).toBe(false);
   });
 
-  it("hides other people's pending and hidden questions from attendees", () => {
+  it("shows new questions to everyone at once and hides removed ones", () => {
     const b = newBoard();
-    const mine = ask(b, { sessionId: "s", text: "Mine pending", deviceId: A });
-    const theirs = ask(b, { sessionId: "s", text: "Theirs pending", deviceId: B });
-    const hidden = ask(b, { sessionId: "s", text: "Spam spam spam", deviceId: B });
-    if (!mine.ok || !theirs.ok || !hidden.ok) throw new Error();
-    moderate(b, hidden.question.id, "hide");
+    const mine = ask(b, { sessionId: "s", text: "Mine", deviceId: A });
+    const theirs = ask(b, { sessionId: "s", text: "Theirs", deviceId: B });
+    const removed = ask(b, { sessionId: "s", text: "Spam spam spam", deviceId: B });
+    if (!mine.ok || !theirs.ok || !removed.ok) throw new Error();
+    expect(attendeeView(b, C).questions.map(q => q.text)).toEqual(["Mine", "Theirs", "Spam spam spam"]);
+    moderate(b, removed.question.id, "hide");
     const view = attendeeView(b, A);
-    expect(view.questions.map(q => q.text)).toEqual(["Mine pending"]);
+    expect(view.questions.map(q => q.text)).toEqual(["Mine", "Theirs"]);
     expect(view.questions[0].mine).toBe(true);
     expect(JSON.stringify(view)).not.toContain(B);
     expect(JSON.stringify(organiserView(b))).not.toContain(A);
     expect(organiserView(b).questions).toHaveLength(3);
+    moderate(b, removed.question.id, "reopen"); // restore
+    expect(attendeeView(b, A).questions).toHaveLength(3);
   });
 
-  it("votes toggle, once per device, not on your own or pending", () => {
+  it("upvotes toggle, once per device, not on your own or removed questions; no downvote", () => {
     const b = newBoard();
     const r = ask(b, { sessionId: "s", text: "Vote on me", deviceId: A });
     if (!r.ok) throw new Error();
-    expect(vote(b, r.question.id, B)).toBeNull(); // pending
-    moderate(b, r.question.id, "approve");
     expect(vote(b, r.question.id, A)).toBeNull(); // own
     expect(vote(b, r.question.id, B)!.voters).toEqual([B]);
     expect(vote(b, r.question.id, B)!.voters).toEqual([]);
     vote(b, r.question.id, B); vote(b, r.question.id, C);
     expect(r.question.voters).toHaveLength(2);
+    moderate(b, r.question.id, "hide");
+    expect(vote(b, r.question.id, C)).toBeNull(); // removed
+    expect(r.question.voters).toHaveLength(2); // a vote can only add or take back your own upvote
   });
 
   it("pins one question at a time and sorts pinned, then votes, answered last", () => {
-    const b = newBoard({ moderated: false });
+    const b = newBoard();
     const ids = ["First one", "Second one", "Third one"].map((t, i) => { const r = ask(b, { sessionId: "s", text: t, deviceId: [A, B, C][i] }, i); if (!r.ok) throw new Error(); return r.question.id; });
     vote(b, ids[1], A); vote(b, ids[1], C);
     moderate(b, ids[2], "pin");

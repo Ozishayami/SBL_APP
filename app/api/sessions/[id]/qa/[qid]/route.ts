@@ -5,9 +5,9 @@ import { qaModerate } from "@/lib/interact/store";
 import { safe } from "@/lib/interact/http";
 
 type Ctx = { params: Promise<{ id: string; qid: string }> };
-const ACTIONS: ModAction[] = ["approve", "hide", "answered", "reopen", "pin", "unpin"];
+const ACTIONS: ModAction[] = ["hide", "answered", "reopen", "pin", "unpin"];
 
-/** Organiser moderation: { action: approve | hide | answered | reopen | pin | unpin } */
+/** Organiser moderation: { action: hide | answered | reopen | pin | unpin } */
 export const PATCH = safe(async (req: Request, { params }: Ctx) => {
   if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { id, qid } = await params;

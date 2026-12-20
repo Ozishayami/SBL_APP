@@ -420,13 +420,11 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .qa-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
 .qa-item.pinned { border-left: 3px solid var(--accent); padding-left: 10px; }
 .qa-item.answered .qa-body p { color: var(--text-2); }
-.qa-item.pending { opacity: .75; }
 .qa-body { flex: 1; min-width: 0; }
 .qa-body p { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .qa-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; color: var(--muted); font-size: 12.5px; }
 .qa-mine { color: var(--text-2); font-weight: 600; }
 .qa-badge { padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: 700; }
-.qa-badge.pending { background: rgba(255,159,10,.14); color: #ffbf5c; }
 .qa-badge.answered { background: rgba(52,199,123,.14); color: var(--accent); }
 .qa-vote { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 48px; height: 52px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--text-2); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; transition: transform .15s var(--ease), background .15s; }
 .qa-vote:active:not(:disabled) { transform: scale(.94); }

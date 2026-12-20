@@ -1,9 +1,11 @@
 /**
- * Session Q&A: attendees ask and upvote; organisers moderate.
+ * Session Q&A: attendees ask and upvote. Questions are public as soon as they're
+ * asked (no review first); organisers can remove one afterwards.
  * Pure logic (no storage, no I/O) so it can be tested and reused by any store.
  */
 
-export type QuestionStatus = "pending" | "approved" | "answered" | "hidden";
+/** approved = live (visible to everyone), hidden = removed by an organiser. */
+export type QuestionStatus = "approved" | "answered" | "hidden";
 
 export type Question = {
   id: string;
@@ -18,14 +20,14 @@ export type Question = {
   answeredAt?: number;
 };
 
-export type QaSettings = { moderated: boolean; open: boolean };
+export type QaSettings = { open: boolean };
 export type QaBoard = { settings: QaSettings; questions: Question[] };
 
 export const MAX_TEXT = 280;
 export const MAX_NAME = 40;
 export const RATE = { count: 5, windowMs: 5 * 60_000 };
 
-export const newBoard = (settings: Partial<QaSettings> = {}): QaBoard => ({ settings: { moderated: true, open: true, ...settings }, questions: [] });
+export const newBoard = (settings: Partial<QaSettings> = {}): QaBoard => ({ settings: { open: true, ...settings }, questions: [] });
 
 export const DEVICE_RE = /^[a-z0-9-]{16,64}$/i;
 
@@ -41,7 +43,7 @@ export function ask(board: QaBoard, input: { sessionId: string; text: unknown; n
   const recent = board.questions.filter(q => q.deviceId === input.deviceId && now - q.createdAt < RATE.windowMs);
   if (recent.length >= RATE.count) return { ok: false, error: "You've asked several questions just now. Please wait a few minutes.", status: 429 };
   if (board.questions.some(q => q.deviceId === input.deviceId && q.text.toLowerCase() === text.toLowerCase())) return { ok: false, error: "You already asked this.", status: 409 };
-  const question: Question = { id, sessionId: input.sessionId, text, name, deviceId: input.deviceId, status: board.settings.moderated ? "pending" : "approved", voters: [], pinned: false, createdAt: now };
+  const question: Question = { id, sessionId: input.sessionId, text, name, deviceId: input.deviceId, status: "approved", voters: [], pinned: false, createdAt: now };
   board.questions.push(question);
   return { ok: true, question };
 }
@@ -54,18 +56,17 @@ export function vote(board: QaBoard, questionId: string, deviceId: string): Ques
   return q;
 }
 
-export type ModAction = "approve" | "hide" | "answered" | "reopen" | "pin" | "unpin";
+export type ModAction = "hide" | "answered" | "reopen" | "pin" | "unpin";
 
 export function moderate(board: QaBoard, questionId: string, action: ModAction, now = Date.now()): Question | null {
   const q = board.questions.find(x => x.id === questionId);
   if (!q) return null;
   switch (action) {
-    case "approve": q.status = "approved"; break;
     case "hide": q.status = "hidden"; q.pinned = false; break;
     case "answered": q.status = "answered"; q.pinned = false; q.answeredAt = now; break;
     case "reopen": q.status = "approved"; q.answeredAt = undefined; break;
     case "pin":
-      if (q.status === "hidden" || q.status === "pending") q.status = "approved";
+      if (q.status === "hidden") q.status = "approved";
       board.questions.forEach(x => { x.pinned = false; });
       q.pinned = true;
       break;
@@ -84,12 +85,9 @@ const toPublic = (q: Question, deviceId: string): PublicQuestion => ({
   voted: q.voters.includes(deviceId), mine: q.deviceId === deviceId, pinned: q.pinned, createdAt: q.createdAt,
 });
 
-/**
- * What one attendee sees: approved and answered questions, plus their own
- * pending ones. Hidden questions and other people's pending ones are never sent.
- */
+/** What one attendee sees: live and answered questions. Removed ones are never sent. */
 export function attendeeView(board: QaBoard, deviceId: string) {
-  const visible = board.questions.filter(q => q.status === "approved" || q.status === "answered" || (q.deviceId === deviceId && q.status === "pending"));
+  const visible = board.questions.filter(q => q.status === "approved" || q.status === "answered");
   return { settings: board.settings, questions: visible.map(q => toPublic(q, deviceId)) };
 }
 

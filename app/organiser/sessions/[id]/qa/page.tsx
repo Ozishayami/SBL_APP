@@ -10,20 +10,20 @@ import { ChevronLeft } from "@/components/icons";
 
 type View = { settings: QaSettings; questions: PublicQuestion[]; persistent: boolean };
 const TABS: { key: QuestionStatus; label: string }[] = [
-  { key: "pending", label: "To review" }, { key: "approved", label: "Live" }, { key: "answered", label: "Answered" }, { key: "hidden", label: "Hidden" },
+  { key: "approved", label: "Live" }, { key: "answered", label: "Answered" }, { key: "hidden", label: "Removed" },
 ];
 
-/** Organiser Q&A moderation: approve, hide, pin "now answering", mark answered. */
+/** Organiser Q&A: questions are public when asked; remove, pin "now answering", mark answered. */
 export default function OrganiserQaPage() {
   const { id } = useParams<{ id: string }>();
   const session = getSession(id);
   const { token, ready, setToken, clear } = useOrganiserToken();
   const { data, error, refresh, setData } = usePoll<View>(session && token ? `/api/sessions/${id}/qa` : null, 2000, token);
-  const [tab, setTab] = useState<QuestionStatus>("pending");
+  const [tab, setTab] = useState<QuestionStatus>("approved");
   const [note, setNote] = useState("");
 
   const groups = useMemo(() => {
-    const g: Record<QuestionStatus, PublicQuestion[]> = { pending: [], approved: [], answered: [], hidden: [] };
+    const g: Record<QuestionStatus, PublicQuestion[]> = { approved: [], answered: [], hidden: [] };
     (data?.questions ?? []).forEach(q => g[q.status].push(q));
     return g;
   }, [data]);
@@ -44,7 +44,7 @@ export default function OrganiserQaPage() {
     refresh();
   };
 
-  const list = tab === "pending" ? sortQuestions(groups.pending, "new").reverse() : sortQuestions(groups[tab], "top");
+  const list = sortQuestions(groups[tab], "top");
 
   return <main className="page organiser">
     <header className="page-top compact">
@@ -59,7 +59,6 @@ export default function OrganiserQaPage() {
 
       {data && <div className="org-toggles">
         <label className="switch"><input type="checkbox" checked={data.settings.open} onChange={e => setSetting({ open: e.target.checked })} /><span>Accepting questions</span></label>
-        <label className="switch"><input type="checkbox" checked={data.settings.moderated} onChange={e => setSetting({ moderated: e.target.checked })} /><span>Review before showing</span></label>
         <Link href={`/sessions/${id}/qa`} className="chip">Attendee view</Link>
       </div>}
 
@@ -77,13 +76,12 @@ export default function OrganiserQaPage() {
               <p>{q.text}</p>
               <div className="qa-meta"><span>{q.name ?? "Anonymous"}</span><span>{q.votes} {q.votes === 1 ? "vote" : "votes"}</span></div>
               <div className="bm-actions">
-                {q.status === "pending" && <button className="chip on" onClick={() => act(q, "approve")}>Approve</button>}
                 {q.status === "approved" && (q.pinned
                   ? <button className="chip" onClick={() => act(q, "unpin")}>Unpin</button>
                   : <button className="chip on" onClick={() => act(q, "pin")}>Answer now</button>)}
                 {q.status === "approved" && <button className="chip" onClick={() => act(q, "answered")}>Mark answered</button>}
                 {(q.status === "answered" || q.status === "hidden") && <button className="chip" onClick={() => act(q, "reopen")}>{q.status === "hidden" ? "Restore" : "Reopen"}</button>}
-                {q.status !== "hidden" && <button className="chip danger" onClick={() => act(q, "hide")}>Hide</button>}
+                {q.status !== "hidden" && <button className="chip danger" onClick={() => act(q, "hide")}>Remove</button>}
               </div>
             </div>
           </li>)}

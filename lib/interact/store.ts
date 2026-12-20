@@ -49,7 +49,7 @@ async function loadBoard(sessionId: string): Promise<QaBoard> {
     listRows<QRow>("qa_questions", [Q.equal("session_id", sessionId)]),
     listRows<VRow>("qa_votes", [Q.equal("session_id", sessionId)]),
   ]);
-  const board = newBoard(s ? { moderated: s.moderated, open: s.open } : {});
+  const board = newBoard(s ? { open: s.open } : {});
   const voters = new Map<string, string[]>();
   vs.forEach(v => voters.set(v.question_id, [...(voters.get(v.question_id) ?? []), v.device_id]));
   board.questions = qs.map(r => ({

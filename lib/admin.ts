@@ -1,8 +1,17 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
+import { sessionFrom, type Session } from "@/lib/auth/session";
 
-/** Organiser check until organiser sign-in exists: Authorization: Bearer <ADMIN_TOKEN>. */
-export function isOrganiser(req: Request): boolean {
+/** Signed-in session for this request, or null. */
+export const currentSession = (req: Request): Promise<Session | null> => sessionFrom(req);
+
+/**
+ * Organiser check: a signed-in organiser (cookie), or, for scripts,
+ * Authorization: Bearer <ADMIN_TOKEN> when ADMIN_TOKEN is set.
+ */
+export async function isOrganiser(req: Request): Promise<boolean> {
+  const s = await sessionFrom(req);
+  if (s?.r === "organiser") return true;
   const token = process.env.ADMIN_TOKEN;
   const given = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
   if (!token || !given) return false;

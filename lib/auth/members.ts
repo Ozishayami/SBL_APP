@@ -1,0 +1,115 @@
+import "server-only";
+import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { appwriteEnabled, createRow, deleteRow, getRow, isConflict, listRows, rowId, updateRow, type Row } from "@/lib/appwrite";
+import type { Role } from "./session";
+
+/**
+ * Member accounts (username + password) until the SBL member database is
+ * integrated. Stored in the Appwrite "members" table; passwords are scrypt
+ * hashes, never stored or returned in plain text.
+ */
+const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
+const N = 16384, R = 8, P = 1, LEN = 32;
+
+export async function hashPassword(pw: string): Promise<string> {
+  const salt = randomBytes(16);
+  const hash = await scrypt(pw, salt, LEN, { N, r: R, p: P });
+  return `scrypt$${N}$${R}$${P}$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+
+export async function checkPassword(pw: string, stored: string): Promise<boolean> {
+  const [alg, n, r, p, salt, hash] = stored.split("$");
+  if (alg !== "scrypt" || !salt || !hash) return false;
+  const want = Buffer.from(hash, "base64");
+  const got = await scrypt(pw, Buffer.from(salt, "base64"), want.length, { N: Number(n), r: Number(r), p: Number(p) });
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+/** Readable generated password, e.g. "kite-river-4827". */
+const WORDS = "amber anchor atlas beacon cedar coral delta ember falcon harbor island jasper kite lagoon maple meadow nova onyx orbit pebble quartz raven river sable summit tango tide velvet willow zephyr".split(" ");
+export const generatePassword = () => `${WORDS[randomInt(WORDS.length)]}-${WORDS[randomInt(WORDS.length)]}-${randomInt(1000, 10000)}`;
+
+export type Member = { id: string; username: string; name: string; role: Role; active: boolean; createdAt: number; sessionVersion: number };
+type MemberRow = Row & { username: string; name: string; role: Role; password_hash: string; active: boolean; created_at: number; session_version: number };
+
+export const normaliseUsername = (u: string) => u.trim().toLowerCase();
+export const validUsername = (u: string) => /^[a-z0-9][a-z0-9._-]{2,39}$/.test(u);
+export const MIN_PASSWORD = 8;
+
+const TABLE = "members";
+const idFor = (username: string) => rowId("member", normaliseUsername(username));
+const toMember = (r: MemberRow): Member => ({ id: r.$id, username: r.username, name: r.name, role: r.role, active: r.active, createdAt: r.created_at, sessionVersion: r.session_version });
+
+// Server memory fallback when Appwrite isn't configured (local development only).
+const mem = new Map<string, MemberRow>();
+
+async function rowById(id: string): Promise<MemberRow | null> {
+  return appwriteEnabled() ? getRow<MemberRow>(TABLE, id) : mem.get(id) ?? null;
+}
+
+export const getMember = async (id: string) => { const r = await rowById(id); return r ? toMember(r) : null; };
+
+/** Check a username/password. Returns the member only if active and the password matches. */
+export async function authenticate(username: string, password: string): Promise<Member | null> {
+  const row = await rowById(idFor(username));
+  // Hash anyway when the user doesn't exist, so timing doesn't reveal valid usernames.
+  if (!row) { await checkPassword(password, DUMMY); return null; }
+  const ok = await checkPassword(password, row.password_hash);
+  return ok && row.active ? toMember(row) : null;
+}
+const DUMMY = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+
+export async function listMembers(): Promise<Member[]> {
+  const rows = appwriteEnabled() ? await listRows<MemberRow>(TABLE, []) : [...mem.values()];
+  return rows.map(toMember).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type CreateResult = { ok: true; member: Member } | { ok: false; error: string; status: number };
+
+export async function createMember(input: { username: string; name: string; role: Role; password: string }): Promise<CreateResult> {
+  const username = normaliseUsername(input.username);
+  const name = input.name.trim().slice(0, 120);
+  if (!validUsername(username)) return { ok: false, status: 400, error: "Username: 3–40 characters, letters, numbers, dot, dash or underscore." };
+  if (!name) return { ok: false, status: 400, error: "Enter the member's name." };
+  if (input.password.length < MIN_PASSWORD) return { ok: false, status: 400, error: `Password must be at least ${MIN_PASSWORD} characters.` };
+  const row = {
+    username, name, role: input.role, password_hash: await hashPassword(input.password),
+    active: true, created_at: Date.now(), session_version: 1,
+  };
+  const id = idFor(username);
+  if (appwriteEnabled()) {
+    try { await createRow(TABLE, id, row); }
+    catch (e) { if (isConflict(e)) return { ok: false, status: 409, error: "That username is taken." }; throw e; }
+  } else {
+    if (mem.has(id)) return { ok: false, status: 409, error: "That username is taken." };
+    mem.set(id, { $id: id, ...row });
+  }
+  return { ok: true, member: toMember({ $id: id, ...row } as MemberRow) };
+}
+
+export type MemberPatch = { name?: string; role?: Role; active?: boolean; password?: string };
+
+export async function updateMember(id: string, patch: MemberPatch): Promise<CreateResult> {
+  const row = await rowById(id);
+  if (!row) return { ok: false, status: 404, error: "No such member." };
+  const data: Partial<MemberRow> = {};
+  if (patch.name !== undefined) { const n = patch.name.trim().slice(0, 120); if (!n) return { ok: false, status: 400, error: "Enter the member's name." }; data.name = n; }
+  if (patch.role !== undefined) data.role = patch.role;
+  if (patch.active !== undefined) data.active = patch.active;
+  if (patch.password !== undefined) {
+    if (patch.password.length < MIN_PASSWORD) return { ok: false, status: 400, error: `Password must be at least ${MIN_PASSWORD} characters.` };
+    data.password_hash = await hashPassword(patch.password);
+  }
+  // Password change, removal or role change signs the member out of every device.
+  if (patch.password !== undefined || patch.active === false || (patch.role !== undefined && patch.role !== row.role)) data.session_version = row.session_version + 1;
+  const next = { ...row, ...data } as MemberRow;
+  if (appwriteEnabled()) await updateRow(TABLE, id, data); else mem.set(id, next);
+  return { ok: true, member: toMember(next) };
+}
+
+export async function deleteMember(id: string) {
+  if (appwriteEnabled()) await deleteRow(TABLE, id); else mem.delete(id);
+}
+
+export const countOrganisers = async () => (await listMembers()).filter(m => m.role === "organiser" && m.active).length;

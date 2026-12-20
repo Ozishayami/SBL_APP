@@ -2,14 +2,24 @@ import Link from "next/link";
 import { events, sessionsFor } from "@/lib/data";
 import { quizzes } from "@/lib/interact/sample-quizzes";
 import { ChevronRight } from "@/components/icons";
+import { OrganiserAccount } from "./account";
 
 export const metadata = { title: "Organiser · NBA-SBL" };
 
-/** Organiser home. Access to changes is checked per action with the organiser token. */
+/** Organiser dashboard. Only signed-in organisers reach /organiser (see middleware). */
 export default function OrganiserHome() {
   return <main className="page organiser">
     <header className="page-top"><h1>Organiser</h1></header>
-    <p className="lede">Name transcript speakers, moderate Q&amp;A and host live quizzes. Changes reach attendees within seconds.</p>
+    <p className="lede">Manage members, moderate Q&amp;A, name transcript speakers and host live quizzes. Changes reach attendees within seconds.</p>
+    <OrganiserAccount />
+    <section className="section">
+      <ul className="list"><li>
+        <Link className="row" href="/organiser/members">
+          <span className="row-body"><strong>Members</strong><span className="row-text">Add members, reset passwords, make organisers</span></span>
+          <ChevronRight size={18} className="muted" />
+        </Link>
+      </li></ul>
+    </section>
     <section className="section">
       <div className="section-head"><h2>Live quizzes</h2><p>Open the host screen on the projector. Sample quiz until quiz authoring is built.</p></div>
       <ul className="list">{quizzes.map(q => <li key={q.id}>

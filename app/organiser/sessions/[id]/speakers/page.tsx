@@ -9,8 +9,6 @@ import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/
 import { Avatar } from "@/components/ui";
 import { ChevronLeft } from "@/components/icons";
 
-const TOKEN_KEY = "sbl-organiser-token";
-
 /**
  * Organiser: name detected voices and fix individual segments.
  * Uses the sample transcript until the live Deepgram worker feeds real segments.
@@ -20,10 +18,8 @@ export default function SpeakerLabelsPage() {
   const session = getSession(id);
   const { labels: remote, setLabels: setRemote, persistent } = useSpeakerLabels(id);
   const [draft, setDraft] = useState<SpeakerLabels | null>(null);
-  const [token, setToken] = useState("");
   const [status, setStatus] = useState<{ kind: "idle" | "saving" | "saved" | "error"; msg?: string }>({ kind: "idle" });
 
-  useEffect(() => { setToken(sessionStorage.getItem(TOKEN_KEY) ?? ""); }, []);
   const labels = draft ?? remote;
   const dirty = draft !== null;
 
@@ -46,17 +42,15 @@ export default function SpeakerLabelsPage() {
   const setSegment = (segId: string, a: Assignment | null) => edit(l => { if (a) l.segments[segId] = a; else delete l.segments[segId]; });
 
   const save = async () => {
-    if (!token) { setStatus({ kind: "error", msg: "Enter the organiser token first." }); return; }
     setStatus({ kind: "saving" });
     const res = await fetch(`/api/sessions/${id}/speakers`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ speakers: labels.speakers, segments: labels.segments }),
     }).catch(() => null);
     if (!res) return setStatus({ kind: "error", msg: "Network error. Try again." });
-    if (res.status === 401) return setStatus({ kind: "error", msg: "Organiser token not accepted." });
+    if (res.status === 401) return setStatus({ kind: "error", msg: "Organisers only. Sign in with an organiser account." });
     if (!res.ok) return setStatus({ kind: "error", msg: `Could not save (${res.status}).` });
-    sessionStorage.setItem(TOKEN_KEY, token);
     const saved = await res.json().catch(() => null) as { labels?: SpeakerLabels } | null;
     setRemote(saved?.labels ?? labels);
     setDraft(null);
@@ -111,7 +105,6 @@ export default function SpeakerLabelsPage() {
     </section>
 
     <div className="save-bar">
-      <input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="Organiser token" aria-label="Organiser token" autoComplete="off" />
       <button className="btn primary" onClick={save} disabled={!dirty || status.kind === "saving"}>{status.kind === "saving" ? "Saving…" : "Save"}</button>
       {dirty && <button className="btn" onClick={() => { setDraft(null); setStatus({ kind: "idle" }); }}>Undo</button>}
     </div>

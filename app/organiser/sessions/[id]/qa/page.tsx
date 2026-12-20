@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { getEvent, getSession } from "@/lib/data";
 import { sortQuestions, type ModAction, type PublicQuestion, type QaSettings, type QuestionStatus } from "@/lib/interact/qa";
-import { api, TokenGate, useOrganiserToken, usePoll } from "@/components/interact";
+import { api, usePoll } from "@/components/interact";
 import { ChevronLeft } from "@/components/icons";
 
 type View = { settings: QaSettings; questions: PublicQuestion[]; persistent: boolean };
@@ -17,8 +17,7 @@ const TABS: { key: QuestionStatus; label: string }[] = [
 export default function OrganiserQaPage() {
   const { id } = useParams<{ id: string }>();
   const session = getSession(id);
-  const { token, ready, setToken, clear } = useOrganiserToken();
-  const { data, error, refresh, setData } = usePoll<View>(session && token ? `/api/sessions/${id}/qa` : null, 2000, token);
+  const { data, error, refresh, setData } = usePoll<View>(session ? `/api/sessions/${id}/qa?view=organiser` : null, 2000);
   const [tab, setTab] = useState<QuestionStatus>("approved");
   const [note, setNote] = useState("");
 
@@ -33,13 +32,13 @@ export default function OrganiserQaPage() {
   const unauthorised = error?.status === 401;
 
   const act = async (q: PublicQuestion, action: ModAction) => {
-    const r = await api(`/api/sessions/${id}/qa/${q.id}`, { method: "PATCH", token, body: JSON.stringify({ action }) });
+    const r = await api(`/api/sessions/${id}/qa/${q.id}`, { method: "PATCH", body: JSON.stringify({ action }) });
     if (!r.ok) setNote(r.data.error ?? "Action failed.");
     refresh();
   };
   const setSetting = async (patch: Partial<QaSettings>) => {
     setData(d => d && { ...d, settings: { ...d.settings, ...patch } });
-    const r = await api(`/api/sessions/${id}/qa/settings`, { method: "PUT", token, body: JSON.stringify(patch) });
+    const r = await api(`/api/sessions/${id}/qa/settings`, { method: "PUT", body: JSON.stringify(patch) });
     if (!r.ok) setNote(r.data.error ?? "Could not change the setting.");
     refresh();
   };
@@ -54,7 +53,7 @@ export default function OrganiserQaPage() {
     <h1 className="title-lg">Q&amp;A</h1>
     <p className="lede">{session.title}</p>
 
-    {ready && (!token || unauthorised) ? <TokenGate onSubmit={setToken} error={unauthorised ? "Organiser token not accepted." : undefined} /> : <>
+    {unauthorised ? <p className="warn-note">Organisers only. Sign in with an organiser account.</p> : <>
       {data && !data.persistent && <p className="warn-note">Questions are kept in server memory only and reset when the app redeploys. Set the Appwrite keys to keep them.</p>}
 
       {data && <div className="org-toggles">
@@ -87,7 +86,6 @@ export default function OrganiserQaPage() {
           </li>)}
         </ul>}
       {note && <p className="status-msg error" role="status" onClick={() => setNote("")}>{note}</p>}
-      <button className="btn small org-signout" onClick={clear}>Forget token</button>
     </>}
   </main>;
 }

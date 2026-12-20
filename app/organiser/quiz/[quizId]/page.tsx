@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { HostAction, hostView } from "@/lib/interact/quiz";
-import { api, OPTION_CLASS, OPTION_SHAPES, TokenGate, useCountdown, useOrganiserToken, usePoll } from "@/components/interact";
+import { api, OPTION_CLASS, OPTION_SHAPES, useCountdown, usePoll } from "@/components/interact";
 import { ChevronLeft } from "@/components/icons";
 
 type View = ReturnType<typeof hostView>;
@@ -15,8 +15,7 @@ type View = ReturnType<typeof hostView>;
  */
 export default function HostPage() {
   const { quizId } = useParams<{ quizId: string }>();
-  const { token, ready, setToken } = useOrganiserToken();
-  const { data: v, error, setData } = usePoll<View>(token ? `/api/quiz/${quizId}/host` : null, 1000, token);
+  const { data: v, error, setData } = usePoll<View>(`/api/quiz/${quizId}/host`, 1000);
   const left = useCountdown(v?.endsAt ?? 0, v?.now);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -26,16 +25,16 @@ export default function HostPage() {
   const send = async (action: HostAction) => {
     if (action === "reset" && !confirm("Reset the quiz? All players and scores are cleared.")) return;
     setBusy(true); setNote("");
-    const r = await api<View>(`/api/quiz/${quizId}/host`, { method: "POST", token, body: JSON.stringify({ action }) });
+    const r = await api<View>(`/api/quiz/${quizId}/host`, { method: "POST", body: JSON.stringify({ action }) });
     setBusy(false);
     if (r.ok) setData(r.data); else setNote(r.data.error ?? "Action failed.");
   };
 
   if (error?.status === 404) return <main className="page"><p className="empty">Unknown quiz.</p></main>;
-  if (ready && (!token || error?.status === 401)) return <main className="page organiser">
+  if (error?.status === 401) return <main className="page organiser">
     <header className="page-top compact"><Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link></header>
     <h1 className="title-lg">Host quiz</h1>
-    <TokenGate onSubmit={setToken} error={error?.status === 401 ? "Organiser token not accepted." : undefined} />
+    <p className="warn-note">Organisers only. Sign in with an organiser account.</p>
   </main>;
   if (!v) return <main className="page host"><p className="empty">Connecting…</p></main>;
 

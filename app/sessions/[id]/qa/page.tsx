@@ -7,6 +7,7 @@ import { getEvent, getSession } from "@/lib/data";
 import { sortQuestions, type PublicQuestion, type QaSettings } from "@/lib/interact/qa";
 import { api, usePoll } from "@/components/interact";
 import { ChevronLeft } from "@/components/icons";
+import { BrandLogo, useMe } from "@/components/auth";
 
 type View = { settings: QaSettings; questions: PublicQuestion[]; persistent: boolean };
 
@@ -25,6 +26,7 @@ export default function QaPage() {
   const [name, setName] = useState("");
   const [anon, setAnon] = useState(true);
   const [busy, setBusy] = useState(false);
+  const me = useMe();
   const [msg, setMsg] = useState<{ error?: boolean; text: string } | null>(null);
 
   const list = useMemo(() => sortQuestions(data?.questions ?? [], sort), [data, sort]);
@@ -53,7 +55,7 @@ export default function QaPage() {
 
   return <main className="page qa-page">
     <header className="page-top compact">
-      <Link href={`/listen/${id}`} className="round-btn" aria-label="Back"><ChevronLeft /></Link>
+      {me ? <Link href={`/listen/${id}`} className="round-btn" aria-label="Back"><ChevronLeft /></Link> : me === null ? <BrandLogo height={30} /> : null}
     </header>
     <span className="kicker">{event.shortTitle} · Q&amp;A</span>
     <h1 className="title-lg">Questions</h1>

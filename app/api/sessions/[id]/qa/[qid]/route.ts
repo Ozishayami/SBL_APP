@@ -9,7 +9,7 @@ const ACTIONS: ModAction[] = ["hide", "answered", "reopen", "pin", "unpin"];
 
 /** Organiser moderation: { action: hide | answered | reopen | pin | unpin } */
 export const PATCH = safe(async (req: Request, { params }: Ctx) => {
-  if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { id, qid } = await params;
   const { action } = await req.json().catch(() => ({})) as { action?: ModAction };
   if (!action || !ACTIONS.includes(action)) return NextResponse.json({ error: "invalid action" }, { status: 400 });

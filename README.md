@@ -3,20 +3,21 @@
 A dedicated single-organization NBA Section on Business Law digital events experience.
 
 ## Current state
-**UI design phase (branch `claude/sbl-ui-design`):** dark-first, mobile-first conference companion screens built on a shared design system. All events, speakers, recordings and transcripts are **sample content** (`lib/data.ts`). Audio playback is simulated unless `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` is set for a live session. Later work packages added Mux, Deepgram and an Appwrite database; see the sections below.
+**UI design phase (branch `claude/sbl-ui-design`):** mobile-first conference companion screens (light and dark, following the device) built on a shared design system. All events, speakers, recordings and transcripts are **sample content** (`lib/data.ts`). Audio playback is simulated unless `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` is set for a live session. Later work packages added Mux, Deepgram and an Appwrite database; see the sections below.
 
 ### Screens
 | Route | Screen |
 | --- | --- |
+| `/signin` | Member sign-in (username + password) |
 | `/` | Home — live-now rings, continue listening, calendar strip, latest activities |
 | `/listen/[id]` | Full-screen audio player (live session id or recording id), with slides view |
 | `/listen/[id]/transcript` | Live / recorded transcript reader with search and follow-along |
 | `/events/[slug]` | Event and programme — day tabs, track filters, timeline agenda, speakers |
 | `/recordings` | Recordings library |
 | `/profile` | Attendee profile, conference pass, privacy & networking settings |
-| `/sessions/[id]/qa` | Session Q&A — ask, upvote, now answering |
+| `/sessions/[id]/qa` | Session Q&A — ask, upvote, now answering (open without sign-in) |
 | `/play/[quizId]` | Live quiz on the phone |
-| `/organiser/...` | Speaker names, Q&A moderation, quiz host screen |
+| `/organiser/...` | Organiser dashboard: members, speaker names, Q&A moderation, quiz host screen |
 | `/explore`, `/calendar`, `/notifications`, `/speakers/[id]` | Supporting screens |
 
 Native audio sessions and external webinars (Zoom / Google Meet) share one event model (`delivery: "native" | "external"`). Screenshots are in `docs/screens/`.
@@ -73,12 +74,12 @@ Not yet: playback is public; attendee-only signed playback is WP05. Recording me
 
 All transcript code goes through a provider-independent model (`lib/transcript/model.ts`): words with timings and speaker index, grouped into segments, sent live as JSON Lines events (`insert` / `update` / `delete` / `end`). Deepgram is one adapter (`lib/transcript/deepgram.ts`); another provider only needs a new adapter.
 
-- **Recordings:** `POST /api/transcripts` with `{ "url": "https://…" }` and `Authorization: Bearer <ADMIN_TOKEN>` returns segments, paragraphs and WebVTT subtitles. Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
+- **Recordings:** `POST /api/transcripts` with `{ "url": "https://…" }` and a signed-in organiser session (or `Authorization: Bearer <ADMIN_TOKEN>` for scripts) returns segments, paragraphs and WebVTT subtitles. Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
 - **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events. Sending those events to the app (via Appwrite) is still to do.
 - **Transcript screen:** reads the same model; live captions show draft words in italics until final; search; tap a word to seek; download `.vtt` subtitles.
 - **Tests:** `npm test` (includes a real Deepgram response as a fixture).
 
-Vercel env (server only): `DEEPGRAM_API_KEY`, `ADMIN_TOKEN` (long random value).
+Vercel env (server only): `DEEPGRAM_API_KEY`.
 
 Verified: pre-recorded transcription and the protected route against the real Deepgram API. **Not yet verified:** the live worker against Deepgram's streaming API (the development sandbox blocks WebSockets), speaker separation on real panel audio (Deepgram did not separate two synthetic test voices), and Mux's audio rendition. The transcript screen still shows sample text.
 
@@ -87,7 +88,7 @@ Verified: pre-recorded transcription and the protected route against the real De
 Deepgram only tells voices apart ("speaker 0, 1, 2"). Organisers name them at `/organiser` → a session → **Speakers**:
 - **Detected voices:** assign each voice to a presenter or type a name (e.g. "Audience member"). Two voices assigned to the same person merge into one.
 - **Transcript:** fix a single passage that was attributed to the wrong voice.
-- Saving needs the organiser token (`ADMIN_TOKEN`). Attendee transcript screens pick up changes within ~10 s while live; subtitle exports use the names.
+- Saving needs an organiser sign-in. Attendee transcript screens pick up changes within ~10 s while live; subtitle exports use the names.
 - Unnamed voices show as "Speaker N · Unconfirmed"; names are never guessed from presenter order.
 
 API: `GET /api/sessions/:id/speakers` (public), `PUT /api/sessions/:id/speakers` (organiser). Logic in `lib/transcript/labels.ts`.
@@ -120,10 +121,24 @@ How it works and limits:
 
 - No sign-in. Each browser gets an anonymous random ID (localStorage) used to count one vote per question, one answer per question and "your" questions. Clearing browser data makes a new ID.
 - Phones poll the app every 1–3 s (no WebSockets needed). The server caches reads for under a second, so a full room costs roughly one database read per second per server instance.
-- Organiser actions need `ADMIN_TOKEN` (the same token as speaker names).
+- Organiser actions need an organiser sign-in.
 - Stored in Appwrite (see **Database** below); in server memory when Appwrite isn't configured, which is fine locally but not on Vercel.
 - The quiz is a **sample** (`lib/interact/sample-quizzes.ts`, five Nigerian business-law questions; check facts before using). Organisers will write quizzes in the organiser dashboard.
 - Logic: `lib/interact/qa.ts`, `lib/interact/quiz.ts` (tested in `tests/interact.test.ts`). APIs under `app/api/sessions/[id]/qa` and `app/api/quiz/[quizId]`.
+
+## Sign-in and access
+
+Until the SBL member database is integrated, members sign in with a username and password.
+
+- **Members** (registered SBL members): the whole app.
+- **Organisers**: the whole app plus the organiser dashboard (`/organiser`): members, Q&A moderation, speaker names, quiz hosting.
+- **Everyone else**: only a session's Q&A link (`/sessions/<id>/qa`), to ask and upvote without signing in. Every other page redirects to `/signin`.
+
+How it works: `middleware.ts` checks a signed, httpOnly session cookie (`lib/auth/session.ts`, HMAC-SHA256 with `SESSION_SECRET`). Accounts live in the Appwrite `members` table with scrypt password hashes (`lib/auth/members.ts`). Every 10 minutes the middleware re-checks the account, so suspending a member, deleting them, or resetting their password signs them out within 10 minutes. Sign-in is throttled to 10 failed attempts per username and IP per 15 minutes (per server instance).
+
+Accounts are managed in **Organiser → Members** (add, reset password, make organiser, suspend, delete; generated passwords are shown once). The first organiser is created with `node scripts/add-member.mjs <username> "<Full name>" organiser` (needs `APPWRITE_PROJECT_ID` and `APPWRITE_API_KEY`).
+
+Vercel env (server only): `SESSION_SECRET` (long random value). Without it, a key derived from `APPWRITE_API_KEY` is used.
 
 ## Database (Appwrite)
 

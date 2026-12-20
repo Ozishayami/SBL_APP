@@ -14,6 +14,9 @@ A dedicated single-organization NBA Section on Business Law digital events exper
 | `/events/[slug]` | Event and programme — day tabs, track filters, timeline agenda, speakers |
 | `/recordings` | Recordings library |
 | `/profile` | Attendee profile, conference pass, privacy & networking settings |
+| `/sessions/[id]/qa` | Session Q&A — ask, upvote, now answering |
+| `/play/[quizId]` | Live quiz on the phone |
+| `/organiser/...` | Speaker names, Q&A moderation, quiz host screen |
 | `/explore`, `/calendar`, `/notifications`, `/speakers/[id]` | Supporting screens |
 
 Native audio sessions and external webinars (Zoom / Google Meet) share one event model (`delivery: "native" | "external"`). Screenshots are in `docs/screens/`.
@@ -99,3 +102,25 @@ Participants select any passage in a transcript and tap **Highlight**. Highlight
 - Logic: `lib/bookmarks.ts` (tested in `tests/bookmarks.test.ts`). Storage hook: `components/bookmarks.tsx`.
 - **Storage is this device only (localStorage)** until attendee sign-in exists; then the same records sync to the participant's account in Supabase. Clearing browser data deletes them.
 - Highlighting live captions works on final text only (draft words can't be selected).
+
+## Q&A and live quizzes
+
+**Q&A** (`/sessions/{id}/qa`, from the player's Q&A button or the programme's live card): attendees ask questions (anonymously by default, or with a name), upvote others' questions, and sort by Top or New. Their own questions show "Awaiting review" until approved. The pinned question shows at the top as **Now answering**.
+
+Organisers moderate at `/organiser/sessions/{id}/qa`: approve, hide, **Answer now** (pins it; one at a time), mark answered, reopen. Switches: accepting questions on/off, review before showing on/off (on by default).
+
+**Live quizzes** are timed multiple-choice games for the room:
+
+- **Host screen** (`/organiser/quiz/{quizId}`, for the projector): join link and players arriving, question with countdown and answer count, reveal with the answer split, leaderboard, final podium. The organiser drives it: Start, Reveal, Leaderboard, Next, End, Reset.
+- **Players** (`/play/{quizId}`, or the "Live quiz" banner in the player): pick a nickname, answer on the phone, see correct/incorrect and points, rank, and the top 5.
+- Scoring: 500–1000 points for a correct answer (faster earns more), 0 for wrong. Answers are timed by the server, not the phone. The correct answer is never sent to phones before the reveal. Unanswered questions reveal automatically when time runs out.
+- The option colours and shapes are this app's own; it doesn't use another quiz product's branding.
+
+How it works and limits:
+
+- No sign-in. Each browser gets an anonymous random ID (localStorage) used to count one vote per question, one answer per question and "your" questions. Clearing browser data makes a new ID.
+- Phones poll every 1–3 s (no WebSockets needed). That suits a conference room; for thousands of simultaneous players, move to Supabase Realtime.
+- Organiser actions need `ADMIN_TOKEN` (the same token as speaker names).
+- **State is in server memory for now.** On Vercel, several instances can serve different state and everything resets on redeploy, so **don't run a real session on this until Supabase is connected** (`supabase/migrations/0002_interact.sql` has the tables). Locally and on one server it works as shown.
+- The quiz is a **sample** (`lib/interact/sample-quizzes.ts`, five Nigerian business-law questions; check facts before using). Organisers will write quizzes in the organiser dashboard.
+- Logic: `lib/interact/qa.ts`, `lib/interact/quiz.ts` (tested in `tests/interact.test.ts`). APIs under `app/api/sessions/[id]/qa` and `app/api/quiz/[quizId]`.

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getEvent, sessionsFor, speakersFor, speakers as allSpeakers, type Session } from "@/lib/data";
+import { quizForSession } from "@/lib/interact/sample-quizzes";
 import { usePlayer } from "@/components/player";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
-import { ChevronLeft, ExternalIcon, HeadphonesIcon, PlayIcon, ShareIcon } from "@/components/icons";
+import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";
 
 const platformName = (s: Session) => s.platform === "zoom" ? "Zoom" : s.platform === "meet" ? "Google Meet" : "external link";
 
@@ -20,6 +21,7 @@ export function Programme({ slug }: { slug: string }) {
   const tracks = ["All", ...Array.from(new Set(all.map(s => s.track)))];
   const list = all.filter(s => s.day === day && (track === "All" || s.track === track));
   const live = all.find(s => s.status === "live");
+  const liveQuiz = live ? quizForSession(live.id) : undefined;
   const ids = new Set(all.flatMap(s => s.speakerIds));
   const eventSpeakers = allSpeakers.filter(s => ids.has(s.id));
 
@@ -53,6 +55,10 @@ export function Programme({ slug }: { slug: string }) {
       {live.delivery === "native"
         ? <span className="btn primary block"><HeadphonesIcon size={18} />Listen live</span>
         : <span className="btn primary block"><ExternalIcon size={18} />Join on {platformName(live)}</span>}
+      <div className="live-card-links" onClick={e => e.stopPropagation()}>
+        <Link href={`/sessions/${live.id}/qa`} className="chip"><QuestionIcon size={15} />Ask a question</Link>
+        {liveQuiz && <Link href={`/play/${liveQuiz.id}`} className="chip"><SparkIcon size={15} />Live quiz</Link>}
+      </div>
     </section>}
 
     <section className="section">

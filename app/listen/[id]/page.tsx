@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { quizForSession } from "@/lib/interact/sample-quizzes";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor } from "@/lib/data";
@@ -11,7 +12,7 @@ import { buildReplay, stateAt } from "@/lib/transcript/replay";
 const REPLAY = buildReplay(sampleSegments);
 import { usePlayer, resolveTrack } from "@/components/player";
 import { Avatar, EventMark } from "@/components/ui";
-import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, TranscriptIcon, UserIcon } from "@/components/icons";
+import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, SparkIcon, TranscriptIcon, UserIcon } from "@/components/icons";
 
 export default function PlayerPage() {
   const { id } = useParams<{ id: string }>();
@@ -40,6 +41,7 @@ export default function PlayerPage() {
   const event = getEvent(track.session.eventSlug)!;
   const people = speakersFor(track.session);
   const slides = track.session.slides;
+  const quiz = live ? quizForSession(track.session.id) : undefined;
   const pct = (p.position / track.duration) * 100;
   const paras = toParagraphs(labelled.segments);
   const current = paras.reduce<(typeof paras)[number] | undefined>((acc, para) => para.start <= clock ? para : acc, undefined) ?? paras[0];
@@ -100,9 +102,11 @@ export default function PlayerPage() {
     <div className="player-actions">
       <Link href={`/listen/${id}/transcript`}><TranscriptIcon size={20} /><span>Transcript</span></Link>
       <button onClick={() => setView("slides")} disabled={!slides.length}><SlidesIcon size={20} /><span>Slides</span></button>
-      <button disabled title="Q&A arrives in a later work package"><QuestionIcon size={20} /><span>Q&amp;A</span></button>
+      <Link href={`/sessions/${track.session.id}/qa`}><QuestionIcon size={20} /><span>Q&amp;A</span></Link>
       <Link href={people[0] ? `/speakers/${people[0].id}` : `/events/${event.slug}`}><UserIcon size={20} /><span>Speakers</span></Link>
     </div>
+
+    {quiz && <Link href={`/play/${quiz.id}`} className="quiz-banner"><SparkIcon size={18} /><span><strong>Live quiz</strong><small>{quiz.title}</small></span><span className="btn small primary">Join</span></Link>}
 
     <Link href={`/listen/${id}/transcript`} className="peek">
       <div className="peek-head"><strong>{live ? "Live transcript" : "Transcript"}</strong><span>Open <ChevronRight size={14} /></span></div>

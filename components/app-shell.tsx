@@ -16,9 +16,10 @@ const TABS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const immersive = path.startsWith("/listen") || path.startsWith("/organiser");
+  const immersive = path.startsWith("/listen") || path.startsWith("/organiser") || path.startsWith("/play");
   const { track } = usePlayer();
-  return <div className={`shell ${track && !immersive ? "has-mini" : ""}`}>
+  const wide = path.startsWith("/organiser/quiz/"); // projector screen
+  return <div className={`shell ${track && !immersive ? "has-mini" : ""}${wide ? " wide" : ""}`}>
     <div className="screen">{children}</div>
     {!immersive && <div className="dock">
       <MiniPlayer />

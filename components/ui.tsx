@@ -1,0 +1,27 @@
+import Link from "next/link";
+import type { SessionStatus, Speaker, SblEvent } from "@/lib/data";
+import { ChevronRight } from "./icons";
+
+/** Rounded-square event mark (the app's equivalent of a company logo tile). */
+export function EventMark({ event, size = 48 }: { event: Pick<SblEvent, "monogram" | "hue">; size?: number }) {
+  return <span className="mark" style={{ width: size, height: size, fontSize: size * 0.34, background: `linear-gradient(145deg, hsl(${event.hue} 45% 32%), hsl(${event.hue} 50% 18%))` }}>{event.monogram}</span>;
+}
+
+export function Avatar({ speaker, size = 40 }: { speaker: Pick<Speaker, "initials" | "hue" | "name">; size?: number }) {
+  return <span className="avatar" title={speaker.name} style={{ width: size, height: size, fontSize: size * 0.36, background: `hsl(${speaker.hue} 30% 26%)`, color: `hsl(${speaker.hue} 60% 82%)` }}>{speaker.initials}</span>;
+}
+
+export function StatusPill({ status }: { status: SessionStatus }) {
+  if (status === "live") return <span className="pill pill-live"><i className="live-dot" />Live</span>;
+  if (status === "upcoming") return <span className="pill">Upcoming</span>;
+  return <span className="pill pill-ended">Ended</span>;
+}
+
+export function SectionHeader({ title, sub, href }: { title: string; sub?: string; href?: string }) {
+  const inner = <><h2>{title}{href ? <ChevronRight size={18} /> : null}</h2>{sub ? <p>{sub}</p> : null}</>;
+  return <div className="section-head">{href ? <Link href={href}>{inner}</Link> : inner}</div>;
+}
+
+export function SampleNote({ children = "Sample content for design preview" }: { children?: React.ReactNode }) {
+  return <p className="sample-note">{children}</p>;
+}

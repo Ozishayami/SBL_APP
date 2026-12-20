@@ -1,0 +1,148 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { fmtTime, getEvent, getSession, sampleSegments, speakers, speakersFor } from "@/lib/data";
+import { detectedSpeakers, type Assignment, type SpeakerLabels } from "@/lib/transcript/labels";
+import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
+import { Avatar } from "@/components/ui";
+import { ChevronLeft } from "@/components/icons";
+
+const TOKEN_KEY = "sbl-organiser-token";
+
+/**
+ * Organiser: name detected voices and fix individual segments.
+ * Uses the sample transcript until the live Deepgram worker feeds real segments.
+ */
+export default function SpeakerLabelsPage() {
+  const { id } = useParams<{ id: string }>();
+  const session = getSession(id);
+  const { labels: remote, setLabels: setRemote, persistent } = useSpeakerLabels(id);
+  const [draft, setDraft] = useState<SpeakerLabels | null>(null);
+  const [token, setToken] = useState("");
+  const [status, setStatus] = useState<{ kind: "idle" | "saving" | "saved" | "error"; msg?: string }>({ kind: "idle" });
+
+  useEffect(() => { setToken(sessionStorage.getItem(TOKEN_KEY) ?? ""); }, []);
+  const labels = draft ?? remote;
+  const dirty = draft !== null;
+
+  const raw = sampleSegments; // replaced by the session's real segments once stored
+  const detected = useMemo(() => detectedSpeakers(raw), [raw]);
+  const labelled = useLabelledSegments(raw, labels);
+
+  if (!session) return <main className="page"><p className="empty">Unknown session.</p></main>;
+  const event = getEvent(session.eventSlug)!;
+  const sessionPeople = speakersFor(session);
+  const others = speakers.filter(s => !session.speakerIds.includes(s.id));
+
+  const edit = (fn: (l: SpeakerLabels) => void) => {
+    const next = structuredClone(labels);
+    fn(next);
+    setDraft(next);
+    setStatus({ kind: "idle" });
+  };
+  const setSpeaker = (index: number | null, a: Assignment | null) => edit(l => { const k = String(index); if (a) l.speakers[k] = a; else delete l.speakers[k]; });
+  const setSegment = (segId: string, a: Assignment | null) => edit(l => { if (a) l.segments[segId] = a; else delete l.segments[segId]; });
+
+  const save = async () => {
+    if (!token) { setStatus({ kind: "error", msg: "Enter the organiser token first." }); return; }
+    setStatus({ kind: "saving" });
+    const res = await fetch(`/api/sessions/${id}/speakers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ speakers: labels.speakers, segments: labels.segments }),
+    }).catch(() => null);
+    if (!res) return setStatus({ kind: "error", msg: "Network error. Try again." });
+    if (res.status === 401) return setStatus({ kind: "error", msg: "Organiser token not accepted." });
+    if (!res.ok) return setStatus({ kind: "error", msg: `Could not save (${res.status}).` });
+    sessionStorage.setItem(TOKEN_KEY, token);
+    const saved = await res.json().catch(() => null) as { labels?: SpeakerLabels } | null;
+    setRemote(saved?.labels ?? labels);
+    setDraft(null);
+    setStatus({ kind: "saved", msg: "Saved. Attendees see the names within about 10 seconds." });
+  };
+
+  return <main className="page organiser">
+    <header className="page-top compact">
+      <Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link>
+    </header>
+    <span className="kicker">{event.shortTitle} · {session.start}</span>
+    <h1 className="title-lg">Speakers</h1>
+    <p className="lede">{session.title}</p>
+
+    {!persistent && <p className="warn-note">Labels are kept in server memory only and reset when the app redeploys. Connect Supabase to keep them.</p>}
+
+    <section className="section">
+      <div className="section-head"><h2>Detected voices</h2><p>The transcript tells voices apart but not who they are. Name each one.</p></div>
+      <ul className="voice-list">
+        {detected.map(d => {
+          const current = d.index === null ? undefined : labels.speakers[String(d.index)];
+          return <li key={String(d.index)} className="voice">
+            <div className="voice-head">
+              <strong>{d.index === null ? "Unknown" : `Voice ${d.index + 1}`}</strong>
+              <small>first at {fmtTime(d.first)} · {d.words} words</small>
+            </div>
+            <p className="voice-quote">“{d.quote}…”</p>
+            <AssignmentPicker value={current} onChange={a => setSpeaker(d.index, a)} sessionPeople={sessionPeople} others={others} />
+          </li>;
+        })}
+      </ul>
+    </section>
+
+    <section className="section">
+      <div className="section-head"><h2>Transcript</h2><p>Fix a single passage if the wrong voice was detected.</p></div>
+      <ol className="fix-list">
+        {labelled.segments.map(seg => {
+          const who = displayFor(labelled.who(seg.speaker));
+          const override = labels.segments[seg.id];
+          return <li key={seg.id} className={override ? "fix overridden" : "fix"}>
+            <div className="fix-head">
+              <Avatar speaker={who} size={24} />
+              <strong>{who.name}</strong>
+              {!who.confirmed && <span className="unconfirmed">unconfirmed</span>}
+              <time>{fmtTime(seg.start)}</time>
+            </div>
+            <p>{seg.words.map(w => w.text).join(" ")}</p>
+            <AssignmentPicker compact value={override} onChange={a => setSegment(seg.id, a)} sessionPeople={sessionPeople} others={others} emptyLabel="Use voice name" />
+          </li>;
+        })}
+      </ol>
+    </section>
+
+    <div className="save-bar">
+      <input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="Organiser token" aria-label="Organiser token" autoComplete="off" />
+      <button className="btn primary" onClick={save} disabled={!dirty || status.kind === "saving"}>{status.kind === "saving" ? "Saving…" : "Save"}</button>
+      {dirty && <button className="btn" onClick={() => { setDraft(null); setStatus({ kind: "idle" }); }}>Undo</button>}
+    </div>
+    {status.msg && <p className={status.kind === "error" ? "status-msg error" : "status-msg"} role="status">{status.msg}</p>}
+  </main>;
+}
+
+function AssignmentPicker({ value, onChange, sessionPeople, others, compact, emptyLabel = "Not named" }: {
+  value: Assignment | undefined;
+  onChange: (a: Assignment | null) => void;
+  sessionPeople: { id: string; name: string }[];
+  others: { id: string; name: string }[];
+  compact?: boolean;
+  emptyLabel?: string;
+}) {
+  const selected = value?.presenterId ? `p:${value.presenterId}` : value?.name !== undefined ? "custom" : "";
+  const [custom, setCustom] = useState(value?.name ?? "");
+  useEffect(() => { setCustom(value?.name ?? ""); }, [value?.name]);
+  return <div className={compact ? "picker compact" : "picker"}>
+    <select value={selected} aria-label="Who is speaking" onChange={e => {
+      const v = e.target.value;
+      if (!v) onChange(null);
+      else if (v === "custom") onChange({ name: custom || "Audience member" });
+      else onChange({ presenterId: v.slice(2) });
+    }}>
+      <option value="">{emptyLabel}</option>
+      {sessionPeople.length > 0 && <optgroup label="This session">{sessionPeople.map(s => <option key={s.id} value={`p:${s.id}`}>{s.name}</option>)}</optgroup>}
+      <optgroup label="Other presenters">{others.map(s => <option key={s.id} value={`p:${s.id}`}>{s.name}</option>)}</optgroup>
+      <option value="custom">Someone else (type a name)…</option>
+    </select>
+    {selected === "custom" && <input value={custom} maxLength={80} placeholder="e.g. Audience member" aria-label="Speaker name"
+      onChange={e => setCustom(e.target.value)} onBlur={() => onChange({ name: custom.trim() || "Audience member" })} />}
+  </div>;
+}

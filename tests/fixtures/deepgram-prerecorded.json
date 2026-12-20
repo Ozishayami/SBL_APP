@@ -1,0 +1,636 @@
+{
+"results": {
+"channels": [
+{
+"alternatives": [
+{
+"transcript": "Good morning, everyone, and welcome to this panel on business law and innovation. I am the moderator for this session. Thank you. Commercial practice is changing quickly, and clients want clear advice on new business models before the regulations are finalized. That raises a practical question. How do we advise responsibly when the framework is still developing? We focus on principles. Disclosure, consumer protection, and sound governance remain constant.",
+"words": [
+{
+"word": "good",
+"start": 0.16,
+"end": 0.48,
+"confidence": 0.7685547,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "Good"
+},
+{
+"word": "morning",
+"start": 0.48,
+"end": 0.96,
+"confidence": 0.99609375,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "morning,"
+},
+{
+"word": "everyone",
+"start": 0.96,
+"end": 1.4399999,
+"confidence": 0.99853516,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "everyone,"
+},
+{
+"word": "and",
+"start": 1.4399999,
+"end": 1.5999999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "and"
+},
+{
+"word": "welcome",
+"start": 1.5999999,
+"end": 1.92,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "welcome"
+},
+{
+"word": "to",
+"start": 1.92,
+"end": 2.08,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "to"
+},
+{
+"word": "this",
+"start": 2.08,
+"end": 2.32,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "this"
+},
+{
+"word": "panel",
+"start": 2.32,
+"end": 2.56,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "panel"
+},
+{
+"word": "on",
+"start": 2.56,
+"end": 2.8799999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "on"
+},
+{
+"word": "business",
+"start": 2.8799999,
+"end": 3.1999998,
+"confidence": 0.9873047,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "business"
+},
+{
+"word": "law",
+"start": 3.1999998,
+"end": 3.4399998,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "law"
+},
+{
+"word": "and",
+"start": 3.4399998,
+"end": 3.76,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "and"
+},
+{
+"word": "innovation",
+"start": 3.76,
+"end": 4.56,
+"confidence": 0.9995117,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "innovation."
+},
+{
+"word": "i",
+"start": 4.56,
+"end": 4.72,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "I"
+},
+{
+"word": "am",
+"start": 4.72,
+"end": 4.88,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "am"
+},
+{
+"word": "the",
+"start": 4.88,
+"end": 5.04,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "the"
+},
+{
+"word": "moderator",
+"start": 5.04,
+"end": 5.52,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "moderator"
+},
+{
+"word": "for",
+"start": 5.52,
+"end": 5.68,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "for"
+},
+{
+"word": "this",
+"start": 5.68,
+"end": 5.8399997,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "this"
+},
+{
+"word": "session",
+"start": 5.8399997,
+"end": 6.48,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6431558,
+"punctuated_word": "session."
+},
+{
+"word": "thank",
+"start": 7.2,
+"end": 7.52,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "Thank"
+},
+{
+"word": "you",
+"start": 7.52,
+"end": 8.08,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "you."
+},
+{
+"word": "commercial",
+"start": 8.559999,
+"end": 8.96,
+"confidence": 0.99902344,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "Commercial"
+},
+{
+"word": "practice",
+"start": 8.96,
+"end": 9.44,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "practice"
+},
+{
+"word": "is",
+"start": 9.44,
+"end": 9.599999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "is"
+},
+{
+"word": "changing",
+"start": 9.599999,
+"end": 9.92,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "changing"
+},
+{
+"word": "quickly",
+"start": 9.92,
+"end": 10.719999,
+"confidence": 0.99658203,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "quickly,"
+},
+{
+"word": "and",
+"start": 10.96,
+"end": 11.12,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "and"
+},
+{
+"word": "clients",
+"start": 11.12,
+"end": 11.44,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "clients"
+},
+{
+"word": "want",
+"start": 11.44,
+"end": 11.759999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "want"
+},
+{
+"word": "clear",
+"start": 11.759999,
+"end": 12.08,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "clear"
+},
+{
+"word": "advice",
+"start": 12.08,
+"end": 12.4,
+"confidence": 0.9980469,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "advice"
+},
+{
+"word": "on",
+"start": 12.4,
+"end": 12.639999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "on"
+},
+{
+"word": "new",
+"start": 12.639999,
+"end": 12.88,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "new"
+},
+{
+"word": "business",
+"start": 12.88,
+"end": 13.2,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "business"
+},
+{
+"word": "models",
+"start": 13.2,
+"end": 13.5199995,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "models"
+},
+{
+"word": "before",
+"start": 13.5199995,
+"end": 13.84,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "before"
+},
+{
+"word": "the",
+"start": 13.84,
+"end": 14.08,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "the"
+},
+{
+"word": "regulations",
+"start": 14.08,
+"end": 14.559999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "regulations"
+},
+{
+"word": "are",
+"start": 14.559999,
+"end": 14.799999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "are"
+},
+{
+"word": "finalized",
+"start": 14.799999,
+"end": 15.28,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.74059033,
+"punctuated_word": "finalized."
+},
+{
+"word": "that",
+"start": 16.385,
+"end": 16.705,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "That"
+},
+{
+"word": "raises",
+"start": 16.705,
+"end": 17.025,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "raises"
+},
+{
+"word": "a",
+"start": 17.025,
+"end": 17.265,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "a"
+},
+{
+"word": "practical",
+"start": 17.265,
+"end": 17.744999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "practical"
+},
+{
+"word": "question",
+"start": 17.744999,
+"end": 18.385,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "question."
+},
+{
+"word": "how",
+"start": 18.625,
+"end": 18.865,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "How"
+},
+{
+"word": "do",
+"start": 18.865,
+"end": 19.025,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "do"
+},
+{
+"word": "we",
+"start": 19.025,
+"end": 19.185,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "we"
+},
+{
+"word": "advise",
+"start": 19.185,
+"end": 19.505,
+"confidence": 0.9970703,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "advise"
+},
+{
+"word": "responsibly",
+"start": 19.505,
+"end": 20.145,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "responsibly"
+},
+{
+"word": "when",
+"start": 20.145,
+"end": 20.465,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "when"
+},
+{
+"word": "the",
+"start": 20.465,
+"end": 20.625,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "the"
+},
+{
+"word": "framework",
+"start": 20.625,
+"end": 20.945,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "framework"
+},
+{
+"word": "is",
+"start": 20.945,
+"end": 21.185,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "is"
+},
+{
+"word": "still",
+"start": 21.185,
+"end": 21.425,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "still"
+},
+{
+"word": "developing",
+"start": 21.425,
+"end": 22.145,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.6418452,
+"punctuated_word": "developing?"
+},
+{
+"word": "we",
+"start": 22.865,
+"end": 23.265,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "We"
+},
+{
+"word": "focus",
+"start": 23.265,
+"end": 23.585,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "focus"
+},
+{
+"word": "on",
+"start": 23.585,
+"end": 23.825,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "on"
+},
+{
+"word": "principles",
+"start": 23.825,
+"end": 24.625,
+"confidence": 0.9692383,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "principles."
+},
+{
+"word": "disclosure",
+"start": 24.705,
+"end": 25.665,
+"confidence": 0.9959717,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "Disclosure,"
+},
+{
+"word": "consumer",
+"start": 25.744999,
+"end": 26.305,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "consumer"
+},
+{
+"word": "protection",
+"start": 26.305,
+"end": 27.025,
+"confidence": 0.9995117,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "protection,"
+},
+{
+"word": "and",
+"start": 27.105,
+"end": 27.345,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "and"
+},
+{
+"word": "sound",
+"start": 27.345,
+"end": 27.744999,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.73281175,
+"punctuated_word": "sound"
+},
+{
+"word": "governance",
+"start": 27.744999,
+"end": 28.305,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.7016022,
+"punctuated_word": "governance"
+},
+{
+"word": "remain",
+"start": 28.305,
+"end": 28.785,
+"confidence": 0.99902344,
+"speaker": 0,
+"speaker_confidence": 0.7016022,
+"punctuated_word": "remain"
+},
+{
+"word": "constant",
+"start": 28.785,
+"end": 29.265,
+"confidence": 1.0,
+"speaker": 0,
+"speaker_confidence": 0.7016022,
+"punctuated_word": "constant."
+}
+]
+}
+]
+}
+]
+}
+}

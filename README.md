@@ -1,5 +1,135 @@
 # NBA-SBL App
 
-Dedicated digital platform for Nigerian Bar Association Section on Business Law events, conference sessions, attendance, presentations, and attendee engagement.
+A dedicated single-organization NBA Section on Business Law digital events experience.
 
-Development takes place on feature branches. See the Vercel starter branch for the initial web application.
+## Current state
+**UI design phase (branch `claude/sbl-ui-design`):** dark-first, mobile-first conference companion screens built on a shared design system. All events, speakers, recordings and transcripts are **sample content** (`lib/data.ts`). Audio playback is simulated unless `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` is set for a live session. Later work packages added Mux, Deepgram and an Appwrite database; see the sections below.
+
+### Screens
+| Route | Screen |
+| --- | --- |
+| `/` | Home — live-now rings, continue listening, calendar strip, latest activities |
+| `/listen/[id]` | Full-screen audio player (live session id or recording id), with slides view |
+| `/listen/[id]/transcript` | Live / recorded transcript reader with search and follow-along |
+| `/events/[slug]` | Event and programme — day tabs, track filters, timeline agenda, speakers |
+| `/recordings` | Recordings library |
+| `/profile` | Attendee profile, conference pass, privacy & networking settings |
+| `/sessions/[id]/qa` | Session Q&A — ask, upvote, now answering |
+| `/play/[quizId]` | Live quiz on the phone |
+| `/organiser/...` | Speaker names, Q&A moderation, quiz host screen |
+| `/explore`, `/calendar`, `/notifications`, `/speakers/[id]` | Supporting screens |
+
+Native audio sessions and external webinars (Zoom / Google Meet) share one event model (`delivery: "native" | "external"`). Screenshots are in `docs/screens/`.
+
+### Code layout
+- `app/globals.css` — design tokens and all component styles
+- `components/` — app shell (bottom nav + mini player), player state, icons, UI primitives
+- `lib/data.ts` — typed sample data, including a word-timed transcript shape for the future JSONL pipeline
+
+## Vercel (recommended for testing)
+1. Import `Ozishayami/SBL_APP` into Vercel using **Add New → Project**.
+2. Select **Next.js** framework preset; set **Root Directory** to repository root (`./`).
+3. Test the `feat/vercel-foundation` branch from the Vercel preview deployment or its pull request.
+4. Use defaults: `npm install`, `npm run build`. No environment variables are required for this prototype.
+5. Merge to `main` only after reviewing the preview.
+
+## Local setup
+```bash
+npm install
+npm run dev
+```
+Visit http://localhost:3000.
+
+## Architecture
+- `app/`: Next.js App Router pages and CSS
+- `lib/events.ts`: temporary strongly typed sample event catalogue
+- `docs/ROADMAP.md`: backend and mobile development plan
+- `.env.example`: placeholders for future backend settings
+
+The web-first starter allows immediate Vercel preview testing. A dedicated mobile application may follow later; the backend database is Appwrite.
+
+**Disclaimer:** Independent product prototype, not an official NBA-SBL service.
+
+## Live audio with Mux (WP02)
+
+Flow: venue sound desk → encoder/laptop (RTMP) → Mux live stream → app plays HLS. Mux records each broadcast automatically.
+
+**Status:** code is in place but untested against a running broadcast. Mux refuses to create live streams on the **free plan**, so live streaming must be enabled on the Mux account first.
+
+Setup:
+1. Enable live streaming on the Mux account (paid plan / payment method).
+2. Create the stream once: `MUX_TOKEN_ID=… MUX_TOKEN_SECRET=… node scripts/create-live-stream.mjs` and note the printed `MUX_LIVE_STREAM_ID`. The script requests an audio-only stream (`audio_only`); check the printed value confirms it.
+3. Encoder: RTMP server `rtmps://global-live.mux.com:443/app`, stream key from the Mux dashboard (Live Streams → the stream). Keep the key private; it is never sent to the app.
+4. Vercel → Environment Variables (server only): `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`, `MUX_LIVE_STREAM_ID`.
+5. Mux → Settings → Webhooks → `https://<domain>/api/mux/webhook`; put the signing secret in `MUX_WEBHOOK_SECRET`.
+
+Routes: `GET /api/live/status` (broadcast state read from Mux, not the schedule), `GET /api/recordings` (recordings Mux made from the stream), `POST /api/mux/webhook` (signature-verified; refreshes cached Mux data).
+
+The player plays the Mux stream while the encoder is live (native HLS on iPhone, `hls.js` elsewhere) and shows **Off air** when the stream is configured but idle. With no stream configured it falls back to `NEXT_PUBLIC_CONFERENCE_AUDIO_URL`, then to simulated preview playback.
+
+Not yet: playback is public; attendee-only signed playback is WP05. Recording metadata is read from Mux, not stored in the database yet.
+
+## Transcription and subtitles with Deepgram (WP04)
+
+All transcript code goes through a provider-independent model (`lib/transcript/model.ts`): words with timings and speaker index, grouped into segments, sent live as JSON Lines events (`insert` / `update` / `delete` / `end`). Deepgram is one adapter (`lib/transcript/deepgram.ts`); another provider only needs a new adapter.
+
+- **Recordings:** `POST /api/transcripts` with `{ "url": "https://…" }` and `Authorization: Bearer <ADMIN_TOKEN>` returns segments, paragraphs and WebVTT subtitles. Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
+- **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events. Sending those events to the app (via Appwrite) is still to do.
+- **Transcript screen:** reads the same model; live captions show draft words in italics until final; search; tap a word to seek; download `.vtt` subtitles.
+- **Tests:** `npm test` (includes a real Deepgram response as a fixture).
+
+Vercel env (server only): `DEEPGRAM_API_KEY`, `ADMIN_TOKEN` (long random value).
+
+Verified: pre-recorded transcription and the protected route against the real Deepgram API. **Not yet verified:** the live worker against Deepgram's streaming API (the development sandbox blocks WebSockets), speaker separation on real panel audio (Deepgram did not separate two synthetic test voices), and Mux's audio rendition. The transcript screen still shows sample text.
+
+### Speaker names (organiser correction)
+
+Deepgram only tells voices apart ("speaker 0, 1, 2"). Organisers name them at `/organiser` → a session → **Speakers**:
+- **Detected voices:** assign each voice to a presenter or type a name (e.g. "Audience member"). Two voices assigned to the same person merge into one.
+- **Transcript:** fix a single passage that was attributed to the wrong voice.
+- Saving needs the organiser token (`ADMIN_TOKEN`). Attendee transcript screens pick up changes within ~10 s while live; subtitle exports use the names.
+- Unnamed voices show as "Speaker N · Unconfirmed"; names are never guessed from presenter order.
+
+API: `GET /api/sessions/:id/speakers` (public), `PUT /api/sessions/:id/speakers` (organiser). Logic in `lib/transcript/labels.ts`.
+
+Storage: Appwrite table `speaker_labels` (see **Database** below). Without Appwrite configured, labels live in server memory (local development only). The organiser screen labels the sample transcript until real transcripts are stored.
+
+## Highlights and bookmarks
+
+Participants select any passage in a transcript and tap **Highlight**. Highlights show in yellow; tap one to remove it. They are listed under **Profile → Bookmarks**, grouped by session, with search, notes, delete with undo, **Play** (opens the player at that moment) and **In transcript** (scrolls to the passage).
+
+- A highlight is anchored by time (first and last word), not screen position, so it survives transcript corrections. Selections snap to whole words; overlapping highlights merge.
+- Logic: `lib/bookmarks.ts` (tested in `tests/bookmarks.test.ts`). Storage hook: `components/bookmarks.tsx`.
+- **Storage is this device only (localStorage)** until attendee sign-in exists; then the same records sync to the participant's account in Appwrite. Clearing browser data deletes them.
+- Highlighting live captions works on final text only (draft words can't be selected).
+
+## Q&A and live quizzes
+
+**Q&A** (`/sessions/{id}/qa`, from the player's Q&A button or the programme's live card): attendees ask questions (anonymously by default, or with a name), upvote others' questions, and sort by Top or New. Their own questions show "Awaiting review" until approved. The pinned question shows at the top as **Now answering**.
+
+Organisers moderate at `/organiser/sessions/{id}/qa`: approve, hide, **Answer now** (pins it; one at a time), mark answered, reopen. Switches: accepting questions on/off, review before showing on/off (on by default).
+
+**Live quizzes** are timed multiple-choice games for the room:
+
+- **Host screen** (`/organiser/quiz/{quizId}`, for the projector): join link and players arriving, question with countdown and answer count, reveal with the answer split, leaderboard, final podium. The organiser drives it: Start, Reveal, Leaderboard, Next, End, Reset.
+- **Players** (`/play/{quizId}`, or the "Live quiz" banner in the player): pick a nickname, answer on the phone, see correct/incorrect and points, rank, and the top 5.
+- Scoring: 500–1000 points for a correct answer (faster earns more), 0 for wrong. Answers are timed by the server, not the phone. The correct answer is never sent to phones before the reveal. Unanswered questions reveal automatically when time runs out.
+- The option colours and shapes are this app's own; it doesn't use another quiz product's branding.
+
+How it works and limits:
+
+- No sign-in. Each browser gets an anonymous random ID (localStorage) used to count one vote per question, one answer per question and "your" questions. Clearing browser data makes a new ID.
+- Phones poll the app every 1–3 s (no WebSockets needed). The server caches reads for under a second, so a full room costs roughly one database read per second per server instance.
+- Organiser actions need `ADMIN_TOKEN` (the same token as speaker names).
+- Stored in Appwrite (see **Database** below); in server memory when Appwrite isn't configured, which is fine locally but not on Vercel.
+- The quiz is a **sample** (`lib/interact/sample-quizzes.ts`, five Nigerian business-law questions; check facts before using). Organisers will write quizzes in the organiser dashboard.
+- Logic: `lib/interact/qa.ts`, `lib/interact/quiz.ts` (tested in `tests/interact.test.ts`). APIs under `app/api/sessions/[id]/qa` and `app/api/quiz/[quizId]`.
+
+## Database (Appwrite)
+
+Appwrite Cloud project **NBA SBL App** (Frankfurt), database `sbl`. Full schema: `docs/appwrite-schema.md`.
+
+- Only the app's server talks to Appwrite, with an API key limited to `rows.read` + `rows.write`. Tables have no public permissions, so phones can't read the database directly (this keeps quiz answers secret until the reveal and device ids private).
+- Votes, quiz players and answers are one row each with a deterministic id, so two phones writing at the same moment can't overwrite each other, and a second vote or answer is rejected by the database. Quiz scores are computed from the answers, never stored as totals.
+- Tested against the live project: full Q&A and two-player quiz in the browser, data kept across a server restart, and simultaneous duplicate answers or votes from one phone rejected (one accepted, the rest refused).
+- Server env vars: `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, optional `APPWRITE_ENDPOINT` (default Frankfurt) and `APPWRITE_DATABASE_ID` (default `sbl`).

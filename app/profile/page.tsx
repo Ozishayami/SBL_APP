@@ -7,6 +7,7 @@ import { useHighlights } from "@/components/bookmarks";
 import { recordings, getEvent } from "@/lib/data";
 import { EventMark, SampleNote, SectionHeader } from "@/components/ui";
 import { ChevronRight, LinkedInIcon, QrIcon } from "@/components/icons";
+import { initials, signOut, useMe } from "@/components/auth";
 
 export default function ProfilePage() {
   const [discoverable, setDiscoverable] = useState(true);
@@ -14,6 +15,7 @@ export default function ProfilePage() {
   const [reminders, setReminders] = useState(true);
   const [tab, setTab] = useState<"profile" | "bookmarks">("profile");
   const { list } = useHighlights();
+  const me = useMe();
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "bookmarks") setTab("bookmarks");
@@ -32,8 +34,9 @@ export default function ProfilePage() {
     {tab === "bookmarks" ? <BookmarksList /> : <>
 
     <section className="profile-card">
-      <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "var(--primary)", color: "var(--primary-ink)" }}>AA</span>
-      <h2>Attendee Name</h2>
+      <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "var(--primary)", color: "var(--primary-ink)" }}>{me ? initials(me.name) : ""}</span>
+      <h2>{me?.name ?? "\u00a0"}</h2>
+      {me && <p className="muted small">@{me.username}{me.role === "organiser" ? " · Organiser" : " · SBL member"}</p>}
       <p>Associate · Firm name</p>
       <p className="muted small">Lagos · Business Law</p>
       <div className="hero-actions">
@@ -76,7 +79,14 @@ export default function ProfilePage() {
         <Toggle label="Session reminders" hint="Notify me before followed sessions start" on={reminders} set={setReminders} />
       </div>
     </section>
-    <SampleNote>Sample profile. Sign-in and attendee verification are not built yet.</SampleNote>
+    <section className="section">
+      <SectionHeader title="Account" />
+      <ul className="list">
+        {me?.role === "organiser" && <li><Link href="/organiser" className="row"><span className="row-body"><strong>Organiser dashboard</strong><span className="row-text">Members, Q&amp;A, speakers, quizzes</span></span><ChevronRight size={18} /></Link></li>}
+        <li><button className="row signout-row" onClick={signOut}><span className="row-body"><strong className="danger-text">Sign out</strong></span></button></li>
+      </ul>
+    </section>
+    <SampleNote>Job title, firm, pass and stats are sample content until the SBL member database is connected.</SampleNote>
     </>}
   </main>;
 }

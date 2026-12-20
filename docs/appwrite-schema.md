@@ -6,6 +6,7 @@ Timestamps ending `_ms` are Unix milliseconds (`bigint`).
 
 | Table | Row id | Columns | Indexes |
 | --- | --- | --- | --- |
+| `members` | `h` + sha256("member", username)[0:32] | `username` varchar 40 (lowercase), `name` varchar 120, `role` varchar 16 (member/organiser), `password_hash` varchar 255 (scrypt), `active` bool, `created_at` bigint ms, `session_version` int (bumped to sign a member out everywhere) | **unique** `username` |
 | `speaker_labels` | session id | `labels` longtext (JSON `{speakers, segments}`), `updated_at` datetime | |
 | `qa_settings` | session id | `open` bool | |
 | `qa_questions` | question id (`q_…`) | `session_id` varchar 64, `text` varchar 280, `name` varchar 40 (null = anonymous), `device_id` varchar 64, `status` enum approved (live)/answered/hidden (removed); the enum still lists an unused `pending`, `pinned` bool, `created_ms`, `answered_ms` (nullable) | key `session_id` |

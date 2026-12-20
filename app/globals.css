@@ -584,3 +584,43 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .tx-flow-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line-soft); }
 .org-toggle.small { font-size: 12.5px; gap: 8px; flex-shrink: 0; }
 .tx-para.flow { padding-top: 12px; }
+
+/* ---------- Sign-in ---------- */
+.signin { min-height: 100dvh; padding: calc(48px + env(safe-area-inset-top, 0px)) 24px 32px; display: flex; flex-direction: column; animation: rise .35s var(--ease); }
+.signin-brand { margin-bottom: 36px; }
+.brand-logo { display: inline-flex; border-radius: 14px; }
+@media (prefers-color-scheme: dark) { .brand-logo { background: #fff; padding: 8px 12px; } }
+.signin h1 { font-size: 30px; letter-spacing: -0.03em; }
+.signin .lede { margin-top: 6px; }
+.signin-form { display: flex; flex-direction: column; gap: 14px; margin-top: 26px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > span:first-child { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.field input, .field select { height: 50px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; outline: none; width: 100%; }
+.field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 70px; }
+.pw-toggle { position: absolute; right: 6px; top: 7px; height: 36px; padding: 0 12px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.signin .btn.primary.block { height: 50px; margin-top: 6px; font-size: 16px; }
+.signin-foot { margin-top: 18px; font-size: 13px; color: var(--muted); text-align: center; }
+.signin-foot + .signin-foot { margin-top: 8px; }
+
+/* ---------- Organiser: members ---------- */
+.org-top-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.org-top-actions .btn { white-space: nowrap; }
+.member-form { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line-soft); }
+.member-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.member-form .field input, .member-form .field select { height: 44px; font-size: 15px; background: var(--bg); }
+.cred-card { margin-top: 14px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); background: color-mix(in srgb, var(--success) 10%, transparent); font-size: 14px; }
+.cred-card code { font-size: 15px; font-weight: 700; user-select: all; }
+.cred-card p + p { margin-top: 4px; }
+.cred-card small { display: block; margin-top: 8px; color: var(--text-2); }
+.member-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+.member-row .row-body { flex: 1; min-width: 0; }
+.member-actions { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.member-row .row-body { display: block; }
+.member-row .row-text { display: block; margin-top: 2px; }
+.role-tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); margin-left: 6px; }
+.role-tag.off { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.account-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 14px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line-soft); font-size: 14px; }
+.signout-row { width: 100%; text-align: left; }
+.danger-text { color: var(--danger); }

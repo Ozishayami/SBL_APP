@@ -11,7 +11,7 @@ const ACTIONS: HostAction[] = ["start", "reveal", "leaderboard", "next", "end", 
 
 /** Organiser / big screen: full live state. */
 export const GET = safe(async (req: Request, { params }: Ctx) => {
-  if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { quizId } = await params;
   const quiz = getQuiz(quizId);
   if (!quiz) return NextResponse.json({ error: "unknown quiz" }, { status: 404 });
@@ -20,7 +20,7 @@ export const GET = safe(async (req: Request, { params }: Ctx) => {
 
 /** Organiser controls: { action: start | reveal | leaderboard | next | end | reset } */
 export const POST = safe(async (req: Request, { params }: Ctx) => {
-  if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { quizId } = await params;
   const quiz = getQuiz(quizId);
   if (!quiz) return NextResponse.json({ error: "unknown quiz" }, { status: 404 });

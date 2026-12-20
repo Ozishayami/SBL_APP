@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** Organiser: { open: boolean } — accepting questions or not. */
 export const PUT = safe(async (req: Request, { params }: Ctx) => {
-  if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { id } = await params;
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
   const body = await req.json().catch(() => ({})) as { open?: unknown };

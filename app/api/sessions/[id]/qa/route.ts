@@ -9,11 +9,13 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
-/** Attendees get their view; organisers (Bearer ADMIN_TOKEN) get everything. */
+/** Attendees get their view; organisers asking for ?view=organiser get everything. */
 export const GET = safe(async (req: Request, { params }: Ctx) => {
   const { id } = await params;
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
-  if (isOrganiser(req)) return NextResponse.json({ ...organiserView(await readBoard(id)), persistent: interactPersistent() }, noStore);
+  const wantsOrganiser = new URL(req.url).searchParams.get("view") === "organiser";
+  if (wantsOrganiser && !(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (wantsOrganiser) return NextResponse.json({ ...organiserView(await readBoard(id)), persistent: interactPersistent() }, noStore);
   const dev = deviceId(req);
   if (!dev) return NextResponse.json({ error: "missing device id" }, { status: 400 });
   return NextResponse.json({ ...attendeeView(await readBoard(id), dev), persistent: interactPersistent() }, noStore);

@@ -8,16 +8,16 @@ export const maxDuration = 300; // long recordings take a while
 
 /**
  * Organiser-only: transcribe a recording by URL (e.g. a Mux recording's audio.m4a).
- *   POST /api/transcripts  { "url": "https://..." }   header: Authorization: Bearer <ADMIN_TOKEN>
+ *   POST /api/transcripts  { "url": "https://..." }   signed-in organiser (or Bearer ADMIN_TOKEN)
  * Returns segments, paragraphs and WebVTT subtitles. Saving them alongside the
  * recording happens once it is stored in Appwrite (not built yet).
- * Protected by ADMIN_TOKEN until organiser sign-in exists, because every call
+ * Organisers only, because every call
  * costs Deepgram minutes.
  */
 export async function POST(req: Request) {
   const key = process.env.DEEPGRAM_API_KEY;
-  if (!key || !process.env.ADMIN_TOKEN) return NextResponse.json({ error: "DEEPGRAM_API_KEY and ADMIN_TOKEN must be set" }, { status: 503 });
-  if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (!key) return NextResponse.json({ error: "DEEPGRAM_API_KEY must be set" }, { status: 503 });
+  if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
 
   const body = await req.json().catch(() => null) as { url?: string } | null;
   let url: URL;

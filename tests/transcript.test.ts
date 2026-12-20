@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import fixture from "./fixtures/deepgram-prerecorded.json";
+import { DeepgramLiveMapper, fromPrerecorded } from "../lib/transcript/deepgram";
+import { buildReplay, stateAt } from "../lib/transcript/replay";
+import { TranscriptState, parseJsonl, search, toJsonl, toParagraphs, toWebVTT, plainText, type TranscriptEvent } from "../lib/transcript/model";
+
+const w = (word: string, start: number, speaker = 0) => ({ word: word.toLowerCase(), punctuated_word: word, start, end: start + 0.3, confidence: 0.9, speaker });
+const results = (is_final: boolean, words: ReturnType<typeof w>[]) => ({ type: "Results", is_final, channel: { alternatives: [{ transcript: words.map(x => x.punctuated_word).join(" "), words }] } });
+
+describe("Deepgram pre-recorded adapter (real Deepgram output)", () => {
+  const segments = fromPrerecorded(fixture);
+  it("keeps every word, in order, with timings", () => {
+    const words = segments.flatMap(s => s.words);
+    expect(words.length).toBe(fixture.results.channels[0].alternatives[0].words.length);
+    expect(words[0].text).toBe("Good");
+    for (let i = 1; i < words.length; i++) expect(words[i].start).toBeGreaterThanOrEqual(words[i - 1].start);
+  });
+  it("produces readable paragraphs", () => {
+    const paras = toParagraphs(segments);
+    expect(paras.length).toBeGreaterThan(0);
+    expect(plainText(paras[0])).toMatch(/^Good morning/);
+  });
+  it("produces valid WebVTT", () => {
+    const vtt = toWebVTT(segments, { speakerName: i => (i === null ? null : `Speaker ${i + 1}`) });
+    expect(vtt.startsWith("WEBVTT\n\n1\n00:00:00.")).toBe(true);
+    expect(vtt).toMatch(/\d{2}:\d{2}:\d{2}\.\d{3} --> \d{2}:\d{2}:\d{2}\.\d{3}/);
+    for (const cue of vtt.split("\n\n").slice(1)) {
+      const lines = cue.trim().split("\n").slice(2);
+      expect(lines.length).toBeLessThanOrEqual(2);
+    }
+  });
+  it("finds words with search", () => {
+    expect(search(toParagraphs(segments), "governance").length).toBe(1);
+  });
+});
+
+describe("Deepgram live mapper", () => {
+  it("inserts interim text, updates it, then finalises", () => {
+    const m = new DeepgramLiveMapper();
+    const a = m.handle(results(false, [w("Good", 0)]));
+    const b = m.handle(results(false, [w("Good", 0), w("morning", 0.4)]));
+    const c = m.handle(results(true, [w("Good", 0), w("morning,", 0.4), w("everyone.", 0.8)]));
+    expect(a).toMatchObject([{ op: "insert", segment: { id: "L0", final: false } }]);
+    expect(b).toMatchObject([{ op: "update", segment: { id: "L0", final: false } }]);
+    expect(c).toMatchObject([{ op: "update", segment: { id: "L0", final: true } }]);
+    const state = new TranscriptState().applyAll([...a, ...b, ...c]);
+    expect(state.list().map(plainText)).toEqual(["Good morning, everyone."]);
+  });
+  it("starts a new segment after a final", () => {
+    const m = new DeepgramLiveMapper();
+    m.handle(results(true, [w("One.", 0)]));
+    expect(m.handle(results(false, [w("Two", 1)]))).toMatchObject([{ op: "insert", segment: { id: "L1" } }]);
+  });
+  it("splits a final result at speaker changes", () => {
+    const m = new DeepgramLiveMapper();
+    const ev = m.handle(results(true, [w("Thanks.", 0, 0), w("Welcome.", 0.5, 1)]));
+    expect(ev.map(e => e.op === "delete" || e.op === "end" ? null : [e.segment.id, e.segment.speaker])).toEqual([["L0", 0], ["L0.1", 1]]);
+  });
+  it("deletes interim text the provider retracts", () => {
+    const m = new DeepgramLiveMapper();
+    const a = m.handle(results(false, [w("Um", 0)]));
+    const b = m.handle(results(true, []));
+    expect(b).toEqual([{ op: "delete", id: "L0" }]);
+    expect(new TranscriptState().applyAll([...a, ...b]).list()).toEqual([]);
+  });
+  it("applies a time offset so captions line up with the session clock", () => {
+    const m = new DeepgramLiveMapper(100);
+    const [e] = m.handle(results(true, [w("Hi.", 2)]));
+    expect(e.op !== "delete" && e.op !== "end" && e.segment.start).toBe(102);
+  });
+  it("ignores non-result messages", () => {
+    expect(new DeepgramLiveMapper().handle({ type: "Metadata" })).toEqual([]);
+  });
+});
+
+describe("JSONL", () => {
+  it("round-trips events", () => {
+    const events: TranscriptEvent[] = [{ op: "delete", id: "x" }, { op: "end", at: 3 }];
+    expect(parseJsonl(toJsonl(events))).toEqual(events);
+  });
+});
+
+describe("live replay", () => {
+  it("shows growing interim text that ends final", () => {
+    const segments = fromPrerecorded(fixture);
+    const replay = buildReplay(segments);
+    const early = stateAt(replay, 2); // first interim after the 3rd word (~1.4s)
+    expect(early.length).toBe(1);
+    expect(early[0].final).toBe(false);
+    const done = stateAt(replay, 1e9);
+    expect(done.every(s => s.final)).toBe(true);
+    expect(done.flatMap(s => s.words).length).toBe(segments.flatMap(s => s.words).length);
+  });
+});

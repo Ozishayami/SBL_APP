@@ -9,7 +9,7 @@ const name = process.argv[2] || "nba-sbl-main-hall";
 const res = await fetch("https://api.mux.com/video/v1/live-streams", {
   method: "POST",
   headers: { "Content-Type": "application/json", Authorization: "Basic " + Buffer.from(`${MUX_TOKEN_ID}:${MUX_TOKEN_SECRET}`).toString("base64") },
-  body: JSON.stringify({ playback_policy: ["public"], new_asset_settings: { playback_policy: ["public"] }, audio_only: true, reconnect_window: 60, passthrough: name }),
+  body: JSON.stringify({ playback_policy: ["public"], new_asset_settings: { playback_policy: ["public"], static_renditions: [{ resolution: "audio-only" }] }, audio_only: true, reconnect_window: 60, passthrough: name }),
 });
 const json = await res.json();
 if (!res.ok) { console.error(`Mux ${res.status}:`, JSON.stringify(json)); process.exit(1); }

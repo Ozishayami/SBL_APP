@@ -338,3 +338,4 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 /* Broadcast offline */
 .art-live.off { color: var(--text-2); }
 .offline-note { margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: rgba(255,255,255,.05); color: var(--text-2); font-size: 13.5px; text-align: center; }
+.tx-para p span.interim { color: var(--muted); font-style: italic; }

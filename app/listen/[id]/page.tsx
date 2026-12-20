@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { fmtTime, getEvent, getSpeaker, sampleTranscript, speakersFor } from "@/lib/data";
+import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakerFor, speakersFor } from "@/lib/data";
+import { toParagraphs } from "@/lib/transcript/model";
+import { buildReplay, stateAt } from "@/lib/transcript/replay";
+
+const REPLAY = buildReplay(sampleSegments);
 import { usePlayer, resolveTrack } from "@/components/player";
 import { Avatar, EventMark } from "@/components/ui";
 import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, TranscriptIcon, UserIcon } from "@/components/icons";
@@ -25,10 +29,10 @@ export default function PlayerPage() {
   const live = track.kind === "live";
   const slides = track.session.slides;
   const pct = (p.position / track.duration) * 100;
-  const current = sampleTranscript.find((para, i) => {
-    const next = sampleTranscript[i + 1];
-    return (p.position % 80) >= para.start && (!next || (p.position % 80) < next.start);
-  }) ?? sampleTranscript[0];
+  const clock = p.position % SAMPLE_LOOP;
+  const paras = toParagraphs(live ? stateAt(REPLAY, clock) : sampleSegments);
+  const current = paras.reduce<(typeof paras)[number] | undefined>((acc, para) => para.start <= clock ? para : acc, undefined) ?? paras[0];
+  const currentSpeaker = current ? speakerFor(track.session, current.speaker) : null;
 
   return <main className="player" style={{ "--hue": event.hue } as React.CSSProperties}>
     <header className="player-top">
@@ -91,8 +95,10 @@ export default function PlayerPage() {
 
     <Link href={`/listen/${id}/transcript`} className="peek">
       <div className="peek-head"><strong>{live ? "Live transcript" : "Transcript"}</strong><span>Open <ChevronRight size={14} /></span></div>
-      <div className="peek-speaker"><Avatar speaker={getSpeaker(current.speakerId)!} size={22} /><span>{getSpeaker(current.speakerId)!.name}</span></div>
-      <p>{current.words.map(w => w.w).join(" ")}</p>
+      {current && currentSpeaker ? <>
+        <div className="peek-speaker"><Avatar speaker={currentSpeaker} size={22} /><span>{currentSpeaker.name}</span></div>
+        <p>{current.words.map(w => w.text).join(" ")}</p>
+      </> : <p>Waiting for the speaker…</p>}
     </Link>
 
     {p.offline && <p className="offline-note">The broadcast hasn&apos;t started yet. Audio will play here as soon as the venue goes live.</p>}

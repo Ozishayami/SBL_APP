@@ -65,3 +65,16 @@ Routes: `GET /api/live/status` (broadcast state read from Mux, not the schedule)
 The player plays the Mux stream while the encoder is live (native HLS on iPhone, `hls.js` elsewhere) and shows **Off air** when the stream is configured but idle. With no stream configured it falls back to `NEXT_PUBLIC_CONFERENCE_AUDIO_URL`, then to simulated preview playback.
 
 Not yet: playback is public; attendee-only signed playback is WP05. Recording metadata is read from Mux, not stored in Supabase yet.
+
+## Transcription and subtitles with Deepgram (WP04)
+
+All transcript code goes through a provider-independent model (`lib/transcript/model.ts`): words with timings and speaker index, grouped into segments, sent live as JSON Lines events (`insert` / `update` / `delete` / `end`). Deepgram is one adapter (`lib/transcript/deepgram.ts`); another provider only needs a new adapter.
+
+- **Recordings:** `POST /api/transcripts` with `{ "url": "https://…" }` and `Authorization: Bearer <ADMIN_TOKEN>` returns segments, paragraphs and WebVTT subtitles. Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
+- **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events. Sending those events to the app (Supabase Realtime) comes with the database work.
+- **Transcript screen:** reads the same model; live captions show draft words in italics until final; search; tap a word to seek; download `.vtt` subtitles.
+- **Tests:** `npm test` (includes a real Deepgram response as a fixture).
+
+Vercel env (server only): `DEEPGRAM_API_KEY`, `ADMIN_TOKEN` (long random value).
+
+Verified: pre-recorded transcription and the protected route against the real Deepgram API. **Not yet verified:** the live worker against Deepgram's streaming API (the development sandbox blocks WebSockets), speaker separation on real panel audio (Deepgram did not separate two synthetic test voices), and Mux's audio rendition. The transcript screen still shows sample text.

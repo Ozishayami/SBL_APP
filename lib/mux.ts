@@ -85,7 +85,8 @@ export async function createLiveStream(passthrough: string) {
     method: "POST",
     body: JSON.stringify({
       playback_policy: ["public"],
-      new_asset_settings: { playback_policy: ["public"] },
+      // audio.m4a rendition lets Deepgram fetch the recording for its transcript.
+      new_asset_settings: { playback_policy: ["public"], static_renditions: [{ resolution: "audio-only" }] },
       audio_only: true,
       reconnect_window: 60,
       passthrough,
@@ -108,3 +109,6 @@ export function verifyMuxSignature(rawBody: string, header: string | null, secre
 }
 
 export const hlsUrl = (playbackId: string) => `https://stream.mux.com/${playbackId}.m3u8`;
+
+/** Audio file of a recording, once Mux has generated the audio-only rendition. */
+export const audioRenditionUrl = (playbackId: string) => `https://stream.mux.com/${playbackId}/audio.m4a`;

@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "transcribe:live": "tsx scripts/live-transcribe.mts"
   },
   "dependencies": {
     "hls.js": "^1.7.5",
@@ -19,6 +21,11 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.8.0"
+    "@types/ws": "^8.18.2",
+    "https-proxy-agent": "^9.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
   }
 }

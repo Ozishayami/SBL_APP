@@ -4,6 +4,7 @@
  * used to design the interface. None of it is an official NBA-SBL programme.
  * It will be replaced by Supabase-backed data in later work packages.
  */
+import type { Segment } from "./transcript/model";
 
 export type DeliveryMethod = "native" | "external";
 export type ExternalPlatform = "zoom" | "meet" | "other";
@@ -189,6 +190,26 @@ export const sampleTranscript: TranscriptParagraph[] = [
   para("sp-2", 55, "Let us open the floor. Attendees can submit questions from the session screen in the app, and we will take them in turn."),
   para("sp-3", 66, "One trend worth highlighting is cross-border structuring, where regulatory alignment across markets matters as much as the transaction documents."),
 ];
+
+/** Sample transcript in the provider-independent model; speaker index i = session.speakerIds[i]. */
+const SAMPLE_SPEAKERS = ["sp-2", "sp-3"];
+export const sampleSegments: Segment[] = sampleTranscript.map((p, i) => ({
+  id: `sample-${i}`,
+  speaker: SAMPLE_SPEAKERS.indexOf(p.speakerId),
+  start: p.start,
+  end: p.words[p.words.length - 1].t + 0.35,
+  final: true,
+  words: p.words.map(w => ({ text: w.w, start: w.t, end: w.t + 0.35, speaker: SAMPLE_SPEAKERS.indexOf(p.speakerId) })),
+}));
+export const SAMPLE_LOOP = 80;
+
+/** Provider speaker index → session presenter (falls back to "Speaker N"). */
+export function speakerFor(session: Session, index: number | null): Pick<Speaker, "name" | "initials" | "hue" | "role"> {
+  const sp = index === null ? undefined : speakers.find(s => s.id === session.speakerIds[index]);
+  if (sp) return sp;
+  const n = index === null ? "?" : String(index + 1);
+  return { name: `Speaker ${n}`, initials: `S${n}`, hue: 220, role: "" };
+}
 
 export const getEvent = (slug: string) => events.find(e => e.slug === slug);
 export const getSession = (id: string) => sessions.find(s => s.id === id);

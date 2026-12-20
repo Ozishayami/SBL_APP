@@ -90,3 +90,12 @@ Deepgram only tells voices apart ("speaker 0, 1, 2"). Organisers name them at `/
 API: `GET /api/sessions/:id/speakers` (public), `PUT /api/sessions/:id/speakers` (organiser). Logic in `lib/transcript/labels.ts`.
 
 Storage: Supabase table `speaker_labels` (`supabase/migrations/0001_speaker_labels.sql`) when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set. **Without them, labels live in server memory only**: lost on redeploy and not shared between Vercel instances. The Supabase path is written but not yet tested against a real project. The organiser screen labels the sample transcript until real transcripts are stored.
+
+## Highlights and bookmarks
+
+Participants select any passage in a transcript and tap **Highlight**. Highlights show in yellow; tap one to remove it. They are listed under **Profile → Bookmarks**, grouped by session, with search, notes, delete with undo, **Play** (opens the player at that moment) and **In transcript** (scrolls to the passage).
+
+- A highlight is anchored by time (first and last word), not screen position, so it survives transcript corrections. Selections snap to whole words; overlapping highlights merge.
+- Logic: `lib/bookmarks.ts` (tested in `tests/bookmarks.test.ts`). Storage hook: `components/bookmarks.tsx`.
+- **Storage is this device only (localStorage)** until attendee sign-in exists; then the same records sync to the participant's account in Supabase. Clearing browser data deletes them.
+- Highlighting live captions works on final text only (draft words can't be selected).

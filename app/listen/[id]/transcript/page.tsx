@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP } from "@/lib/data";
@@ -8,6 +9,8 @@ import { search, toParagraphs, toWebVTT } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
 import { resolveTrack, usePlayer } from "@/components/player";
 import { Avatar } from "@/components/ui";
+import { useHighlights } from "@/components/bookmarks";
+import { highlightAt } from "@/lib/bookmarks";
 import { ChevronDown, PauseIcon, PlayIcon, SearchIcon, ShareIcon, XIcon } from "@/components/icons";
 
 const REPLAY = buildReplay(sampleSegments);
@@ -26,6 +29,11 @@ export default function TranscriptPage() {
   const [searching, setSearching] = useState(false);
   const [follow, setFollow] = useState(true);
   const activeRef = useRef<HTMLParagraphElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const hl = useHighlights();
+  const [pending, setPending] = useState<{ start: number; end: number; words: number } | null>(null);
+  const [selectedHl, setSelectedHl] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => { if (p.track?.id !== id) p.load(id, false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -47,6 +55,41 @@ export default function TranscriptPage() {
     if (follow && !query) activeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [activeIdx, follow, query, segments.length]);
 
+  // Turn the reader's text selection into a whole-word time range.
+  useEffect(() => {
+    const onSel = () => {
+      const sel = window.getSelection();
+      const body = bodyRef.current;
+      if (!sel || sel.isCollapsed || !sel.rangeCount || !body) { setPending(null); return; }
+      const range = sel.getRangeAt(0);
+      if (!body.contains(range.commonAncestorContainer)) { setPending(null); return; }
+      const spans = [...body.querySelectorAll<HTMLSpanElement>("span[data-s]")].filter(el => range.intersectsNode(el));
+      if (!spans.length) { setPending(null); return; }
+      const start = Math.min(...spans.map(el => Number(el.dataset.s)));
+      const end = Math.max(...spans.map(el => Number(el.dataset.e)));
+      setPending({ start, end, words: spans.length });
+      setSelectedHl(null);
+      setFollow(false);
+    };
+    document.addEventListener("selectionchange", onSel);
+    return () => document.removeEventListener("selectionchange", onSel);
+  }, []);
+
+  // Opened from Bookmarks with ?t=<seconds>: jump there.
+  useEffect(() => {
+    const t = Number(new URLSearchParams(window.location.search).get("t"));
+    if (!Number.isFinite(t) || t <= 0) return;
+    setFollow(false);
+    if (!live) p.seek(t);
+    const timer = setTimeout(() => {
+      const el = [...(bodyRef.current?.querySelectorAll<HTMLSpanElement>("span[data-s]") ?? [])].find(x => Number(x.dataset.s) >= t - 0.01);
+      el?.scrollIntoView({ block: "center" });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t); }, [toast]);
+
   useEffect(() => {
     if (!hits.length) return;
     document.querySelector(".tx-para p span.hit")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -54,6 +97,18 @@ export default function TranscriptPage() {
 
   if (!track) return <main className="page"><p className="empty">No transcript available.</p></main>;
   const event = getEvent(track.session.eventSlug)!;
+
+  const wordsIn = (a: number, b: number) => segments.flatMap(sg => sg.words).filter(w => w.start >= a - 0.001 && w.end <= b + 0.001);
+  const textFor = (a: number, b: number) => wordsIn(a, b).map(w => w.text).join(" ");
+  const speakersIn = (a: number, b: number) => [...new Set(segments.filter(sg => sg.final && sg.words.some(w => w.start >= a - 0.001 && w.end <= b + 0.001)).map(sg => displayFor(labelled.who(sg.speaker)).name))].join(" & ");
+
+  const saveHighlight = () => {
+    if (!pending) return;
+    const ok = hl.add({ trackId: track.id, sessionId: track.session.id, start: pending.start, end: pending.end, text: textFor(pending.start, pending.end), speaker: speakersIn(pending.start, pending.end) }, textFor);
+    window.getSelection()?.removeAllRanges();
+    setPending(null);
+    setToast(ok ? "Saved to your bookmarks" : "Couldn't save on this device (storage is full or blocked)");
+  };
 
   const exportVtt = () => {
     const vtt = toWebVTT(segments, { speakerName: i => displayFor(labelled.who(i)).name });
@@ -81,7 +136,7 @@ export default function TranscriptPage() {
       {live ? <span className="pill pill-live"><i className="live-dot" />Live</span> : <span className="pill">Recorded</span>}
     </div>
 
-    <div className="tx-body" onTouchMove={() => setFollow(false)} onWheel={() => setFollow(false)}>
+    <div className="tx-body" ref={bodyRef} onTouchMove={() => setFollow(false)} onWheel={() => setFollow(false)}>
       {paragraphs.map((para, i) => {
         const sp = displayFor(labelled.who(para.speaker));
         const isActive = i === activeIdx;
@@ -90,12 +145,21 @@ export default function TranscriptPage() {
           {!prevSame && <div className="tx-speaker"><Avatar speaker={sp} size={28} /><strong>{sp.name}</strong>{sp.role && <span className={sp.confirmed ? "" : "unconfirmed"}>{sp.role}</span>}<time>{fmtTime(para.start)}</time></div>}
           <p ref={isActive ? activeRef : undefined}>
             {para.words.map((w, j) => {
+              const interim = live && !para.final && j >= para.words.length - 3;
+              const mark = interim ? undefined : highlightAt(hl.list, track.id, w.start, w.end);
               const cls = [
                 hitSet.has(`${i}:${j}`) ? "hit" : "",
                 isActive && w.start <= clock ? "spoken" : "",
-                live && !para.final && j >= para.words.length - 3 ? "interim" : "",
+                interim ? "interim" : "",
+                mark ? (mark.id === selectedHl ? "hl hl-on" : "hl") : "",
               ].join(" ");
-              return <span key={j} onClick={() => !live && p.seek(loop + w.start)} className={cls}>{w.text} </span>;
+              const onClick = () => {
+                if (window.getSelection()?.isCollapsed === false) return;
+                if (mark) { setSelectedHl(mark.id === selectedHl ? null : mark.id); return; }
+                setSelectedHl(null);
+                if (!live) p.seek(loop + w.start);
+              };
+              return <span key={j} onClick={onClick} className={cls} {...(interim ? {} : { "data-s": w.start, "data-e": w.end })}>{w.text} </span>;
             })}
             {live && isActive && <span className="caret" />}
           </p>
@@ -104,7 +168,18 @@ export default function TranscriptPage() {
       {!paragraphs.length && <p className="empty">Waiting for the speaker…</p>}
     </div>
 
-    {!follow && <button className="follow-btn" onClick={() => setFollow(true)}>Follow along</button>}
+    {!follow && !pending && !selectedHl && <button className="follow-btn" onClick={() => setFollow(true)}>Follow along</button>}
+
+    {pending && <div className="hl-bar" role="toolbar" aria-label="Highlight">
+      <span>{pending.words} word{pending.words === 1 ? "" : "s"} selected</span>
+      <button className="btn small" onMouseDown={e => e.preventDefault()} onClick={() => { window.getSelection()?.removeAllRanges(); setPending(null); }}>Cancel</button>
+      <button className="btn small primary" onMouseDown={e => e.preventDefault()} onClick={saveHighlight}>Highlight</button>
+    </div>}
+    {!pending && selectedHl && <div className="hl-bar" role="toolbar" aria-label="Highlight options">
+      <Link href="/profile?tab=bookmarks" className="btn small">Bookmarks</Link>
+      <button className="btn small danger" onClick={() => { hl.remove(selectedHl); setSelectedHl(null); setToast("Highlight removed"); }}>Remove highlight</button>
+    </div>}
+    {toast && <div className="hl-toast" role="status">{toast}{toast.startsWith("Saved") && <Link href="/profile?tab=bookmarks">View</Link>}</div>}
 
     <footer className="tx-dock">
       <button className="mini-btn" onClick={p.toggle} disabled={p.offline} aria-label={p.playing ? "Pause" : "Play"}>{p.playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}</button>

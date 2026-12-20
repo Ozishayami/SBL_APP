@@ -22,6 +22,14 @@ export default function PlayerPage() {
 
   useEffect(() => { if (p.track?.id !== id) p.load(id, false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Opened from a bookmark with ?t=<seconds>: start playback there (recordings only).
+  const ready = p.track?.id === id;
+  useEffect(() => {
+    if (!ready || p.track?.kind !== "recording") return;
+    const t = Number(new URLSearchParams(window.location.search).get("t"));
+    if (Number.isFinite(t) && t > 0) p.seek(t);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const track = p.track?.id === id ? p.track : resolveTrack(id);
   const live = track?.kind === "live";
   const clock = p.position % SAMPLE_LOOP;

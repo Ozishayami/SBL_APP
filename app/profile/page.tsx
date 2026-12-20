@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { BookmarksList } from "@/components/bookmarks-list";
+import { useHighlights } from "@/components/bookmarks";
 import { recordings, getEvent } from "@/lib/data";
 import { EventMark, SampleNote, SectionHeader } from "@/components/ui";
 import { ChevronRight, LinkedInIcon, QrIcon } from "@/components/icons";
@@ -10,9 +12,24 @@ export default function ProfilePage() {
   const [discoverable, setDiscoverable] = useState(true);
   const [showLinkedIn, setShowLinkedIn] = useState(true);
   const [reminders, setReminders] = useState(true);
+  const [tab, setTab] = useState<"profile" | "bookmarks">("profile");
+  const { list } = useHighlights();
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "bookmarks") setTab("bookmarks");
+  }, []);
+  const choose = (t: "profile" | "bookmarks") => {
+    setTab(t);
+    window.history.replaceState(null, "", t === "bookmarks" ? "/profile?tab=bookmarks" : "/profile");
+  };
 
   return <main className="page">
     <header className="page-top"><h1>Profile</h1></header>
+    <div className="seg profile-seg" role="tablist">
+      <button role="tab" aria-selected={tab === "profile"} className={tab === "profile" ? "on" : ""} onClick={() => choose("profile")}>Profile</button>
+      <button role="tab" aria-selected={tab === "bookmarks"} className={tab === "bookmarks" ? "on" : ""} onClick={() => choose("bookmarks")}>Bookmarks{list.length ? ` · ${list.length}` : ""}</button>
+    </div>
+    {tab === "bookmarks" ? <BookmarksList /> : <>
 
     <section className="profile-card">
       <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "hsl(152 30% 24%)", color: "hsl(152 60% 82%)" }}>AA</span>
@@ -60,6 +77,7 @@ export default function ProfilePage() {
       </div>
     </section>
     <SampleNote>Sample profile. Sign-in and attendee verification are not built yet.</SampleNote>
+    </>}
   </main>;
 }
 

@@ -139,3 +139,23 @@ describe("quiz", () => {
     expect(answer(g, quiz, A, 0, 2, 10_600).ok).toBe(false);
   });
 });
+
+describe("rebuildScores", () => {
+  it("derives score and streak from stored answers", async () => {
+    const { rebuildScores } = await import("@/lib/interact/quiz");
+    const g = newGame("t");
+    g.phase = "question"; g.index = 2;
+    g.players = {
+      [A]: { deviceId: A, nickname: "Ada", joinedAt: 0, score: 0, streak: 0, answers: { 0: { option: 0, at: 0, points: 900, correct: true }, 1: { option: 0, at: 0, points: 800, correct: true } } },
+      [B]: { deviceId: B, nickname: "Bola", joinedAt: 0, score: 0, streak: 0, answers: { 0: { option: 1, at: 0, points: 0, correct: false }, 2: { option: 2, at: 0, points: 700, correct: true } } },
+      [C]: { deviceId: C, nickname: "Chi", joinedAt: 0, score: 0, streak: 0, answers: { 0: { option: 0, at: 0, points: 600, correct: true } } },
+    };
+    rebuildScores(g);
+    expect([g.players[A].score, g.players[A].streak]).toEqual([1700, 2]); // Q3 still open: streak kept
+    expect([g.players[B].score, g.players[B].streak]).toEqual([700, 1]);
+    expect([g.players[C].score, g.players[C].streak]).toEqual([600, 0]); // missed Q2
+    g.phase = "reveal";
+    rebuildScores(g);
+    expect(g.players[A].streak).toBe(0); // didn't answer Q3 in time
+  });
+});

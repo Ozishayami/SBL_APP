@@ -7,7 +7,7 @@
  * list works without reloading the transcript.
  *
  * Storage today: this device only (localStorage). Once attendee sign-in exists
- * the same records sync to the participant's account in Supabase.
+ * the same records sync to the participant's account in Appwrite.
  */
 
 export type Highlight = {

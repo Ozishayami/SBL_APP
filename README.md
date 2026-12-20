@@ -3,7 +3,7 @@
 A dedicated single-organization NBA Section on Business Law digital events experience.
 
 ## Current state
-**UI design phase (branch `claude/sbl-ui-design`):** dark-first, mobile-first conference companion screens built on a shared design system. All events, speakers, recordings and transcripts are **sample content** (`lib/data.ts`). Audio playback is simulated unless `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` is set for a live session. No authentication, Supabase, Mux or transcription provider is connected yet.
+**UI design phase (branch `claude/sbl-ui-design`):** dark-first, mobile-first conference companion screens built on a shared design system. All events, speakers, recordings and transcripts are **sample content** (`lib/data.ts`). Audio playback is simulated unless `NEXT_PUBLIC_CONFERENCE_AUDIO_URL` is set for a live session. Later work packages added Mux, Deepgram and an Appwrite database; see the sections below.
 
 ### Screens
 | Route | Screen |
@@ -46,7 +46,7 @@ Visit http://localhost:3000.
 - `docs/ROADMAP.md`: backend and mobile development plan
 - `.env.example`: placeholders for future backend settings
 
-The web-first starter allows immediate Vercel preview testing. A dedicated Expo mobile application and Supabase backend will be added in later work packages.
+The web-first starter allows immediate Vercel preview testing. A dedicated mobile application may follow later; the backend database is Appwrite.
 
 **Disclaimer:** Independent product prototype, not an official NBA-SBL service.
 
@@ -67,14 +67,14 @@ Routes: `GET /api/live/status` (broadcast state read from Mux, not the schedule)
 
 The player plays the Mux stream while the encoder is live (native HLS on iPhone, `hls.js` elsewhere) and shows **Off air** when the stream is configured but idle. With no stream configured it falls back to `NEXT_PUBLIC_CONFERENCE_AUDIO_URL`, then to simulated preview playback.
 
-Not yet: playback is public; attendee-only signed playback is WP05. Recording metadata is read from Mux, not stored in Supabase yet.
+Not yet: playback is public; attendee-only signed playback is WP05. Recording metadata is read from Mux, not stored in the database yet.
 
 ## Transcription and subtitles with Deepgram (WP04)
 
 All transcript code goes through a provider-independent model (`lib/transcript/model.ts`): words with timings and speaker index, grouped into segments, sent live as JSON Lines events (`insert` / `update` / `delete` / `end`). Deepgram is one adapter (`lib/transcript/deepgram.ts`); another provider only needs a new adapter.
 
 - **Recordings:** `POST /api/transcripts` with `{ "url": "https://…" }` and `Authorization: Bearer <ADMIN_TOKEN>` returns segments, paragraphs and WebVTT subtitles. Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
-- **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events. Sending those events to the app (Supabase Realtime) comes with the database work.
+- **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events. Sending those events to the app (via Appwrite) is still to do.
 - **Transcript screen:** reads the same model; live captions show draft words in italics until final; search; tap a word to seek; download `.vtt` subtitles.
 - **Tests:** `npm test` (includes a real Deepgram response as a fixture).
 
@@ -92,7 +92,7 @@ Deepgram only tells voices apart ("speaker 0, 1, 2"). Organisers name them at `/
 
 API: `GET /api/sessions/:id/speakers` (public), `PUT /api/sessions/:id/speakers` (organiser). Logic in `lib/transcript/labels.ts`.
 
-Storage: Supabase table `speaker_labels` (`supabase/migrations/0001_speaker_labels.sql`) when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set. **Without them, labels live in server memory only**: lost on redeploy and not shared between Vercel instances. The Supabase path is written but not yet tested against a real project. The organiser screen labels the sample transcript until real transcripts are stored.
+Storage: Appwrite table `speaker_labels` (see **Database** below). Without Appwrite configured, labels live in server memory (local development only). The organiser screen labels the sample transcript until real transcripts are stored.
 
 ## Highlights and bookmarks
 
@@ -100,7 +100,7 @@ Participants select any passage in a transcript and tap **Highlight**. Highlight
 
 - A highlight is anchored by time (first and last word), not screen position, so it survives transcript corrections. Selections snap to whole words; overlapping highlights merge.
 - Logic: `lib/bookmarks.ts` (tested in `tests/bookmarks.test.ts`). Storage hook: `components/bookmarks.tsx`.
-- **Storage is this device only (localStorage)** until attendee sign-in exists; then the same records sync to the participant's account in Supabase. Clearing browser data deletes them.
+- **Storage is this device only (localStorage)** until attendee sign-in exists; then the same records sync to the participant's account in Appwrite. Clearing browser data deletes them.
 - Highlighting live captions works on final text only (draft words can't be selected).
 
 ## Q&A and live quizzes
@@ -119,8 +119,16 @@ Organisers moderate at `/organiser/sessions/{id}/qa`: approve, hide, **Answer no
 How it works and limits:
 
 - No sign-in. Each browser gets an anonymous random ID (localStorage) used to count one vote per question, one answer per question and "your" questions. Clearing browser data makes a new ID.
-- Phones poll every 1–3 s (no WebSockets needed). That suits a conference room; for thousands of simultaneous players, move to Supabase Realtime.
+- Phones poll the app every 1–3 s (no WebSockets needed). The server caches reads for under a second, so a full room costs roughly one database read per second per server instance.
 - Organiser actions need `ADMIN_TOKEN` (the same token as speaker names).
-- **State is in server memory for now.** On Vercel, several instances can serve different state and everything resets on redeploy, so **don't run a real session on this until Supabase is connected** (`supabase/migrations/0002_interact.sql` has the tables). Locally and on one server it works as shown.
+- Stored in Appwrite (see **Database** below); in server memory when Appwrite isn't configured, which is fine locally but not on Vercel.
 - The quiz is a **sample** (`lib/interact/sample-quizzes.ts`, five Nigerian business-law questions; check facts before using). Organisers will write quizzes in the organiser dashboard.
 - Logic: `lib/interact/qa.ts`, `lib/interact/quiz.ts` (tested in `tests/interact.test.ts`). APIs under `app/api/sessions/[id]/qa` and `app/api/quiz/[quizId]`.
+
+## Database (Appwrite)
+
+Appwrite Cloud project **NBA SBL App** (Frankfurt), database `sbl`. Full schema: `docs/appwrite-schema.md`.
+
+- Only the app's server talks to Appwrite, with an API key limited to `rows.read` + `rows.write`. Tables have no public permissions, so phones can't read the database directly (this keeps quiz answers secret until the reveal and device ids private).
+- Votes, quiz players and answers are one row each with a deterministic id, so two phones writing at the same moment can't overwrite each other, and a second vote or answer is rejected by the database. Quiz scores are computed from the answers, never stored as totals.
+- Server env vars: `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, optional `APPWRITE_ENDPOINT` (default Frankfurt) and `APPWRITE_DATABASE_ID` (default `sbl`).

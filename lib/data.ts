@@ -2,7 +2,7 @@
  * SAMPLE DATA — illustrative only.
  * Every event, speaker, recording and transcript below is placeholder content
  * used to design the interface. None of it is an official NBA-SBL programme.
- * It will be replaced by Supabase-backed data in later work packages.
+ * It will be replaced by database-backed data in later work packages.
  */
 import type { Segment } from "./transcript/model";
 

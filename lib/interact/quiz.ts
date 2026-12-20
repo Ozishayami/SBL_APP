@@ -166,3 +166,22 @@ export function hostView(game: Game, quiz: Quiz, now = Date.now()) {
     top: leaderboard(game).slice(0, 10).map(({ deviceId: _d, ...r }) => r),
   };
 }
+
+/**
+ * Recompute every player's score and streak from their answers. Used when a game
+ * is loaded from the database, where only answers are stored (never totals), so
+ * concurrent answers can't overwrite each other's scores.
+ */
+export function rebuildScores(game: Game) {
+  for (const p of Object.values(game.players)) {
+    let score = 0, streak = 0;
+    for (let i = 0; i <= game.index; i++) {
+      const a = p.answers[i];
+      const closed = i < game.index || game.phase !== "question";
+      if (a) { score += a.points; streak = a.correct ? streak + 1 : 0; }
+      else if (closed) streak = 0;
+    }
+    p.score = score; p.streak = streak;
+  }
+  return game;
+}

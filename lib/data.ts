@@ -203,14 +203,6 @@ export const sampleSegments: Segment[] = sampleTranscript.map((p, i) => ({
 }));
 export const SAMPLE_LOOP = 80;
 
-/** Provider speaker index → session presenter (falls back to "Speaker N"). */
-export function speakerFor(session: Session, index: number | null): Pick<Speaker, "name" | "initials" | "hue" | "role"> {
-  const sp = index === null ? undefined : speakers.find(s => s.id === session.speakerIds[index]);
-  if (sp) return sp;
-  const n = index === null ? "?" : String(index + 1);
-  return { name: `Speaker ${n}`, initials: `S${n}`, hue: 220, role: "" };
-}
-
 export const getEvent = (slug: string) => events.find(e => e.slug === slug);
 export const getSession = (id: string) => sessions.find(s => s.id === id);
 export const getSpeaker = (id: string) => speakers.find(s => s.id === id);

@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { getSession, speakers } from "@/lib/data";
+import { isOrganiser } from "@/lib/admin";
+import { getLabels, labelsPersistent, saveLabels } from "@/lib/labels-store";
+import { parseLabels } from "@/lib/transcript/labels";
+
+export const dynamic = "force-dynamic";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+/** Public: current speaker labels for a session (attendee transcript screens poll this). */
+export async function GET(_req: Request, { params }: Ctx) {
+  const { id } = await params;
+  if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
+  const labels = await getLabels(id);
+  return NextResponse.json({ labels, persistent: labelsPersistent() }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Organiser only: replace the session's labels. */
+export async function PUT(req: Request, { params }: Ctx) {
+  const { id } = await params;
+  if (!process.env.ADMIN_TOKEN) return NextResponse.json({ error: "ADMIN_TOKEN not set" }, { status: 503 });
+  if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
+  const labels = parseLabels(await req.json().catch(() => null), pid => speakers.some(s => s.id === pid));
+  if (!labels) return NextResponse.json({ error: "invalid labels" }, { status: 400 });
+  try {
+    const saved = await saveLabels(id, labels);
+    return NextResponse.json({ labels: saved, persistent: labelsPersistent() });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "could not save" }, { status: 502 });
+  }
+}

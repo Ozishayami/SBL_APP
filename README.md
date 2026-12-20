@@ -78,3 +78,15 @@ All transcript code goes through a provider-independent model (`lib/transcript/m
 Vercel env (server only): `DEEPGRAM_API_KEY`, `ADMIN_TOKEN` (long random value).
 
 Verified: pre-recorded transcription and the protected route against the real Deepgram API. **Not yet verified:** the live worker against Deepgram's streaming API (the development sandbox blocks WebSockets), speaker separation on real panel audio (Deepgram did not separate two synthetic test voices), and Mux's audio rendition. The transcript screen still shows sample text.
+
+### Speaker names (organiser correction)
+
+Deepgram only tells voices apart ("speaker 0, 1, 2"). Organisers name them at `/organiser` → a session → **Speakers**:
+- **Detected voices:** assign each voice to a presenter or type a name (e.g. "Audience member"). Two voices assigned to the same person merge into one.
+- **Transcript:** fix a single passage that was attributed to the wrong voice.
+- Saving needs the organiser token (`ADMIN_TOKEN`). Attendee transcript screens pick up changes within ~10 s while live; subtitle exports use the names.
+- Unnamed voices show as "Speaker N · Unconfirmed"; names are never guessed from presenter order.
+
+API: `GET /api/sessions/:id/speakers` (public), `PUT /api/sessions/:id/speakers` (organiser). Logic in `lib/transcript/labels.ts`.
+
+Storage: Supabase table `speaker_labels` (`supabase/migrations/0001_speaker_labels.sql`) when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set. **Without them, labels live in server memory only**: lost on redeploy and not shared between Vercel instances. The Supabase path is written but not yet tested against a real project. The organiser screen labels the sample transcript until real transcripts are stored.

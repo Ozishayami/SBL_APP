@@ -16,7 +16,7 @@ const TABS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const immersive = path.startsWith("/listen");
+  const immersive = path.startsWith("/listen") || path.startsWith("/organiser");
   const { track } = usePlayer();
   return <div className={`shell ${track && !immersive ? "has-mini" : ""}`}>
     <div className="screen">{children}</div>

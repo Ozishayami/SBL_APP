@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakerFor, speakersFor } from "@/lib/data";
+import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor } from "@/lib/data";
+import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { toParagraphs } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
 
@@ -22,17 +23,19 @@ export default function PlayerPage() {
   useEffect(() => { if (p.track?.id !== id) p.load(id, false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const track = p.track?.id === id ? p.track : resolveTrack(id);
+  const live = track?.kind === "live";
+  const clock = p.position % SAMPLE_LOOP;
+  const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
+  const labelled = useLabelledSegments(live ? stateAt(REPLAY, clock) : sampleSegments, labels);
   if (!track) return <main className="page"><p className="empty">This session has no audio available.</p><Link href="/" className="btn">Go home</Link></main>;
 
   const event = getEvent(track.session.eventSlug)!;
   const people = speakersFor(track.session);
-  const live = track.kind === "live";
   const slides = track.session.slides;
   const pct = (p.position / track.duration) * 100;
-  const clock = p.position % SAMPLE_LOOP;
-  const paras = toParagraphs(live ? stateAt(REPLAY, clock) : sampleSegments);
+  const paras = toParagraphs(labelled.segments);
   const current = paras.reduce<(typeof paras)[number] | undefined>((acc, para) => para.start <= clock ? para : acc, undefined) ?? paras[0];
-  const currentSpeaker = current ? speakerFor(track.session, current.speaker) : null;
+  const currentSpeaker = current ? displayFor(labelled.who(current.speaker)) : null;
 
   return <main className="player" style={{ "--hue": event.hue } as React.CSSProperties}>
     <header className="player-top">

@@ -2,7 +2,8 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakerFor } from "@/lib/data";
+import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP } from "@/lib/data";
+import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { search, toParagraphs, toWebVTT } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
 import { resolveTrack, usePlayer } from "@/components/player";
@@ -33,7 +34,10 @@ export default function TranscriptPage() {
   const loop = Math.floor(p.position / SAMPLE_LOOP) * SAMPLE_LOOP;
   const clock = p.position - loop;
 
-  const segments = useMemo(() => live ? stateAt(REPLAY, clock) : sampleSegments, [live, clock]);
+  const raw = useMemo(() => live ? stateAt(REPLAY, clock) : sampleSegments, [live, clock]);
+  const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
+  const labelled = useLabelledSegments(raw, labels);
+  const segments = labelled.segments;
   const paragraphs = useMemo(() => toParagraphs(segments), [segments]);
   const activeIdx = paragraphs.reduce((acc, para, i) => para.start <= clock ? i : acc, 0);
   const hits = useMemo(() => search(paragraphs, query), [paragraphs, query]);
@@ -52,7 +56,7 @@ export default function TranscriptPage() {
   const event = getEvent(track.session.eventSlug)!;
 
   const exportVtt = () => {
-    const vtt = toWebVTT(sampleSegments, { speakerName: i => speakerFor(track.session, i).name });
+    const vtt = toWebVTT(segments, { speakerName: i => displayFor(labelled.who(i)).name });
     const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `${track.session.id}.vtt` });
     a.click();
@@ -79,11 +83,11 @@ export default function TranscriptPage() {
 
     <div className="tx-body" onTouchMove={() => setFollow(false)} onWheel={() => setFollow(false)}>
       {paragraphs.map((para, i) => {
-        const sp = speakerFor(track.session, para.speaker);
+        const sp = displayFor(labelled.who(para.speaker));
         const isActive = i === activeIdx;
         const prevSame = i > 0 && paragraphs[i - 1].speaker === para.speaker;
         return <div key={`${i}-${para.start}`} className={`tx-para ${isActive ? "active" : ""}`}>
-          {!prevSame && <div className="tx-speaker"><Avatar speaker={sp} size={28} /><strong>{sp.name}</strong>{sp.role && <span>{sp.role}</span>}<time>{fmtTime(para.start)}</time></div>}
+          {!prevSame && <div className="tx-speaker"><Avatar speaker={sp} size={28} /><strong>{sp.name}</strong>{sp.role && <span className={sp.confirmed ? "" : "unconfirmed"}>{sp.role}</span>}<time>{fmtTime(para.start)}</time></div>}
           <p ref={isActive ? activeRef : undefined}>
             {para.words.map((w, j) => {
               const cls = [

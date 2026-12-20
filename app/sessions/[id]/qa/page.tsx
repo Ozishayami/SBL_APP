@@ -40,7 +40,7 @@ export default function QaPage() {
     setBusy(false);
     if (!r.ok) return setMsg({ error: true, text: r.data.error ?? "Could not send." });
     setText("");
-    setMsg({ text: r.data.status === "pending" ? "Sent. It appears for everyone once the organisers approve it." : "Posted." });
+    setMsg({ text: "Posted." });
     refresh();
   };
 
@@ -74,7 +74,6 @@ export default function QaPage() {
       </div>
       {!anon && <input className="qa-name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name (shown with the question)" maxLength={40} aria-label="Your name" />}
       <button className="btn primary block" disabled={busy || text.trim().length < 3}>{busy ? "Sending…" : "Send question"}</button>
-      {data?.settings.moderated && <p className="qa-hint">Questions are reviewed by the organisers before they appear.</p>}
       {msg && <p className={msg.error ? "qa-msg error" : "qa-msg"} role="status">{msg.text}</p>}
     </form> : <p className="offline-note">Questions are closed for this session.</p>}
 
@@ -92,11 +91,10 @@ export default function QaPage() {
               <span>{q.name ?? "Anonymous"}</span>
               <span>{ago(q.createdAt)}</span>
               {q.mine && <span className="qa-mine">You</span>}
-              {q.status === "pending" && <span className="qa-badge pending">Awaiting review</span>}
               {q.status === "answered" && <span className="qa-badge answered">Answered</span>}
             </div>
           </div>
-          <button className={q.voted ? "qa-vote on" : "qa-vote"} onClick={() => toggleVote(q)} disabled={q.mine || q.status === "pending"}
+          <button className={q.voted ? "qa-vote on" : "qa-vote"} onClick={() => toggleVote(q)} disabled={q.mine}
             aria-pressed={q.voted} aria-label={`Upvote, ${q.votes} votes`}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m6 14 6-6 6 6" /></svg>
             <span>{q.votes}</span>

@@ -7,8 +7,8 @@ Timestamps ending `_ms` are Unix milliseconds (`bigint`).
 | Table | Row id | Columns | Indexes |
 | --- | --- | --- | --- |
 | `speaker_labels` | session id | `labels` longtext (JSON `{speakers, segments}`), `updated_at` datetime | |
-| `qa_settings` | session id | `moderated` bool, `open` bool | |
-| `qa_questions` | question id (`q_…`) | `session_id` varchar 64, `text` varchar 280, `name` varchar 40 (null = anonymous), `device_id` varchar 64, `status` enum pending/approved/answered/hidden, `pinned` bool, `created_ms`, `answered_ms` (nullable) | key `session_id` |
+| `qa_settings` | session id | `open` bool | |
+| `qa_questions` | question id (`q_…`) | `session_id` varchar 64, `text` varchar 280, `name` varchar 40 (null = anonymous), `device_id` varchar 64, `status` enum approved (live)/answered/hidden (removed); the enum still lists an unused `pending`, `pinned` bool, `created_ms`, `answered_ms` (nullable) | key `session_id` |
 | `qa_votes` | `h` + sha256(question, device)[0:32] | `question_id` varchar 40, `session_id` varchar 64, `device_id` varchar 64 | key `session_id` |
 | `quiz_games` | quiz id | `phase` enum lobby/question/reveal/leaderboard/final, `idx` int, `started_ms`, `ends_ms` | |
 | `quiz_players` | `h` + sha256(quiz, device)[0:32] | `quiz_id` varchar 64, `device_id` varchar 64, `nickname` varchar 20, `nickname_lc` varchar 20, `joined_ms` | key `quiz_id`; **unique** (`quiz_id`, `nickname_lc`) |

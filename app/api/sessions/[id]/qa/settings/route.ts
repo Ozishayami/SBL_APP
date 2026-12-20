@@ -6,14 +6,13 @@ import { safe } from "@/lib/interact/http";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Organiser: { moderated?: boolean, open?: boolean } */
+/** Organiser: { open: boolean } — accepting questions or not. */
 export const PUT = safe(async (req: Request, { params }: Ctx) => {
   if (!isOrganiser(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { id } = await params;
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
-  const body = await req.json().catch(() => ({})) as { moderated?: unknown; open?: unknown };
-  const patch: { moderated?: boolean; open?: boolean } = {};
-  if (typeof body.moderated === "boolean") patch.moderated = body.moderated;
+  const body = await req.json().catch(() => ({})) as { open?: unknown };
+  const patch: { open?: boolean } = {};
   if (typeof body.open === "boolean") patch.open = body.open;
   return NextResponse.json({ settings: await qaSetSettings(id, patch) });
 });

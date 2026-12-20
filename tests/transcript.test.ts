@@ -92,3 +92,23 @@ describe("live replay", () => {
     expect(done.flatMap(s => s.words).length).toBe(segments.flatMap(s => s.words).length);
   });
 });
+
+describe("flowing paragraphs (live, before speakers are known)", () => {
+  const seg = (id: string, speaker: number, start: number, n: number) => ({
+    id, speaker, start, end: start + n * 0.3, final: true,
+    words: Array.from({ length: n }, (_, i) => ({ text: `w${i}`, start: start + i * 0.3, end: start + i * 0.3 + 0.25, confidence: 0.9, speaker })),
+  });
+  const segs = [seg("a", 0, 0, 5), seg("b", 1, 1.6, 5), seg("c", 0, 3.2, 5)];
+  it("splits at speaker changes by default", () => {
+    expect(toParagraphs(segs).length).toBe(3);
+  });
+  it("ignores speakers and carries no speaker when bySpeaker is false", () => {
+    const flow = toParagraphs(segs, { bySpeaker: false });
+    expect(flow.length).toBe(1);
+    expect(flow[0].speaker).toBeNull();
+    expect(flow[0].words.length).toBe(15);
+  });
+  it("still breaks flowing text at long pauses", () => {
+    expect(toParagraphs([seg("a", 0, 0, 5), seg("b", 1, 10, 5)], { bySpeaker: false }).length).toBe(2);
+  });
+});

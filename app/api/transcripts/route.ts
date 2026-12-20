@@ -10,7 +10,7 @@ export const maxDuration = 300; // long recordings take a while
  * Organiser-only: transcribe a recording by URL (e.g. a Mux recording's audio.m4a).
  *   POST /api/transcripts  { "url": "https://..." }   header: Authorization: Bearer <ADMIN_TOKEN>
  * Returns segments, paragraphs and WebVTT subtitles. Saving them alongside the
- * recording happens once the database (Supabase) is connected.
+ * recording happens once it is stored in Appwrite (not built yet).
  * Protected by ADMIN_TOKEN until organiser sign-in exists, because every call
  * costs Deepgram minutes.
  */

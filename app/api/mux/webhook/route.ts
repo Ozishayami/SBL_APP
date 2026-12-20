@@ -7,7 +7,7 @@ import { verifyMuxSignature } from "@/lib/mux";
  * https://<your-domain>/api/mux/webhook, then put its signing secret in MUX_WEBHOOK_SECRET.
  *
  * Handled now: live stream started/stopped and recording ready → refresh cached Mux data.
- * Persisting recording metadata to Supabase comes with the database work package.
+ * Persisting recording metadata to Appwrite is not built yet.
  */
 const RELEVANT = new Set([
   "video.live_stream.active",

@@ -12,6 +12,7 @@ import { buildReplay, stateAt } from "@/lib/transcript/replay";
 const REPLAY = buildReplay(sampleSegments);
 import { usePlayer, resolveTrack } from "@/components/player";
 import { useTrackTranscript } from "@/components/transcript-source";
+import { useDisplay } from "@/components/display";
 import { Avatar, EventMark } from "@/components/ui";
 import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, SparkIcon, TranscriptIcon, UserIcon } from "@/components/icons";
 
@@ -21,6 +22,7 @@ export default function PlayerPage() {
   const p = usePlayer();
   const [view, setView] = useState<"cover" | "slides">("cover");
   const [slide, setSlide] = useState(0);
+  const [follow, setFollow] = useState(true); // live: follow the slide on the venue screen
 
   useEffect(() => { if (p.track?.id !== id) p.load(id, false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -38,6 +40,10 @@ export default function PlayerPage() {
   const clock = source.sample ? p.position % SAMPLE_LOOP : p.position;
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
   const labelled = useLabelledSegments(live ? stateAt(REPLAY, clock) : source.segments, labels);
+  const { state: screen } = useDisplay(live && view === "slides" ? track?.session.id : undefined, 3000);
+  const presenterSlide = screen?.slide;
+  useEffect(() => { if (follow && presenterSlide !== undefined) setSlide(presenterSlide); }, [follow, presenterSlide]);
+  const go = (to: number) => { setSlide(to); if (live) setFollow(to === presenterSlide); };
   if (!track) return <main className="page"><p className="empty">This session has no audio available.</p><Link href="/" className="btn">Go home</Link></main>;
 
   const event = getEvent(track.session.eventSlug)!;
@@ -73,9 +79,11 @@ export default function PlayerPage() {
         <span className="slide-num">{slide + 1} / {slides.length}</span>
       </div>
       <div className="slide-nav">
-        <button onClick={() => setSlide(s => Math.max(0, s - 1))} disabled={slide === 0} aria-label="Previous slide"><ChevronLeft size={18} /></button>
-        <span>{live ? "Following presenter · not yet synced" : `Slide ${slide + 1}`}</span>
-        <button onClick={() => setSlide(s => Math.min(slides.length - 1, s + 1))} disabled={slide === slides.length - 1} aria-label="Next slide"><ChevronRight size={18} /></button>
+        <button onClick={() => go(Math.max(0, slide - 1))} disabled={slide === 0} aria-label="Previous slide"><ChevronLeft size={18} /></button>
+        {live
+          ? <button className={`slide-follow${follow ? " on" : ""}`} aria-pressed={follow} onClick={() => setFollow(f => !f)}>{follow ? "Following presenter" : "Follow presenter"}</button>
+          : <span>{`Slide ${slide + 1}`}</span>}
+        <button onClick={() => go(Math.min(slides.length - 1, slide + 1))} disabled={slide === slides.length - 1} aria-label="Next slide"><ChevronRight size={18} /></button>
       </div>
     </div>}
 

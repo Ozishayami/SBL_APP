@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { HostAction, hostView } from "@/lib/interact/quiz";
 import { api, OPTION_CLASS, OPTION_SHAPES, useCountdown, usePoll } from "@/components/interact";
 import { ChevronLeft } from "@/components/icons";
+import { Qr } from "@/components/qr";
 
 type View = ReturnType<typeof hostView>;
 
@@ -20,7 +21,8 @@ export default function HostPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  const [embed, setEmbed] = useState(false); // shown inside the venue screen (/display)
+  useEffect(() => { setOrigin(window.location.origin); setEmbed(new URLSearchParams(window.location.search).has("embed")); }, []);
 
   const send = async (action: HostAction) => {
     if (action === "reset" && !confirm("Reset the quiz? All players and scores are cleared.")) return;
@@ -50,9 +52,9 @@ export default function HostPage() {
     : v.phase === "leaderboard" ? [{ label: v.index + 1 < v.total ? "Next question" : "Final results", action: "next", primary: true }]
     : [];
 
-  return <main className="host">
+  return <main className={`host${embed ? " embed" : ""}`}>
     <header className="host-top">
-      <Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link>
+      {!embed && <Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link>}
       <span>{v.title}</span>
       {v.phase !== "lobby" && v.phase !== "final" && <span className="host-step">Question {v.index + 1} / {v.total}</span>}
     </header>
@@ -60,6 +62,7 @@ export default function HostPage() {
     {v.phase === "lobby" && <section className="host-lobby">
       <span className="kicker">Join on your phone</span>
       <p className="host-url">{joinUrl.replace(/^https?:\/\//, "")}</p>
+      {origin && <Qr value={joinUrl} size={200} label="QR code: join the quiz" />}
       <p className="host-sub">Open the conference app → Live quiz, or go to the link above.</p>
       <div className="host-count"><strong>{v.players.length}</strong> {v.players.length === 1 ? "player" : "players"}</div>
       <ul className="host-players">{v.players.map(n => <li key={n}>{n}</li>)}</ul>

@@ -13,7 +13,7 @@ const PUBLIC_API = [
   /^\/api\/sessions\/[^/]+\/qa(\/.*)?$/,  // routes check organiser-only actions themselves
   /^\/api\/mux\/webhook$/,                 // verified by Mux signature
 ];
-const ORGANISER = [/^\/organiser(\/.*)?$/, /^\/api\/admin(\/.*)?$/];
+const ORGANISER = [/^\/organiser(\/.*)?$/, /^\/display(\/.*)?$/, /^\/api\/admin(\/.*)?$/];
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

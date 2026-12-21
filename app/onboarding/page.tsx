@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BrandLogo, initials, markOnboarded } from "@/components/auth";
 import { ChevronLeft } from "@/components/icons";
+import { PhotoPicker } from "@/components/image-upload";
 import { PRACTICE_AREAS } from "@/lib/practice-areas";
 
 /* Member onboarding: set up your profile after the first sign-in.
@@ -29,6 +30,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [form, setForm] = useState<Form | null>(null);
   const [username, setUsername] = useState("");
+  const [photo, setPhoto] = useState<string | undefined>(undefined);
   const [step, setStep] = useState(0); // 0..2 steps, 3 = done
   const [edit, setEdit] = useState(false);
   const [next, setNext] = useState("/");
@@ -48,6 +50,7 @@ export default function OnboardingPage() {
       // Already set up and not editing: don't make them do it again.
       if (p.completedMs && q.get("edit") !== "1") { if (d.id) markOnboarded(d.id); window.location.replace(safeNext(q.get("next"))); return; }
       setUsername(d.username);
+      setPhoto(p.photo ? `/api/slides/${p.photo}` : undefined);
       setForm({
         name: d.name ?? "", title: p.title ?? "", organization: p.organization ?? "",
         practiceAreas: p.practiceAreas ?? [], yearOfCall: p.yearOfCall ? String(p.yearOfCall) : "", city: p.city ?? "",
@@ -95,6 +98,7 @@ export default function OnboardingPage() {
   };
 
   const about = <>
+    <PhotoPicker key={photo ?? "none"} name={form.name || username} photo={photo} endpoint="/api/me/photo" size={72} />
     <label className="field"><span>Full name</span><input value={form.name} onChange={e => set({ name: e.target.value })} required maxLength={120} autoComplete="name" /></label>
     <label className="field"><span>Title or position</span><input value={form.title} onChange={e => set({ title: e.target.value })} required maxLength={120} list="ob-titles" placeholder="e.g. Senior Associate" autoComplete="organization-title" /></label>
     <datalist id="ob-titles">{TITLES.map(t => <option key={t} value={t} />)}</datalist>

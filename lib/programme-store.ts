@@ -59,6 +59,7 @@ const toDeck = (r: DeckRow): Deck => ({ sessionId: r.$id, name: r.name ?? "", pa
 export const speakerFromMember = (m: Member): Speaker => ({
   id: m.id, name: m.name, initials: initials(m.name), hue: hueFor(m.id),
   role: m.profile.title ?? "Speaker", organization: m.profile.organization ?? "", bio: m.profile.bio ?? "",
+  ...(m.profile.linkedin ? { linkedin: m.profile.linkedin } : {}), ...(m.profile.photo ? { photo: `/api/slides/${m.profile.photo}` } : {}),
 });
 
 export const speakerFromGuest = (g: Guest): Speaker => ({
@@ -128,7 +129,7 @@ export const publicProgramme = (p: Programme): Programme => ({
   ...p,
   speakers: [],
   quizzes: [],
-  events: p.events.map(({ announcements: _a, resources: _r, contactEmail: _e, contactPhone: _p, ...e }) => e),
+  events: p.events.map(({ announcements: _a, resources: _r, contactEmail: _e, contactPhone: _p, banner: _b, guests: _g, ...e }) => e), // images need sign-in
   sessions: p.sessions.map(s => ({ ...s, speakerIds: [], speakerRoles: {}, slides: [], meetingUrl: undefined, recordingId: undefined })),
 });
 
@@ -210,6 +211,7 @@ export function cleanEvent(b: Record<string, unknown>): Result<Omit<SblEvent, "s
       ...(rooms.length ? { rooms } : {}), ...(sponsors.length ? { sponsors } : {}), ...(resources.length ? { resources } : {}),
       ...(announcements.length ? { announcements } : {}),
       ...(guests.length ? { guests } : {}),
+      ...(validFileId(b.banner) ? { banner: b.banner } : {}),
     },
   };
 }
@@ -283,6 +285,7 @@ export async function updateEvent(slug: string, b: Record<string, unknown>): Pro
   const c = cleanEvent({ ...stored, ...b });
   if (!c.ok) return c;
   await put("events", slug, { data: JSON.stringify(c.value) });
+  if (typeof stored.banner === "string" && stored.banner !== c.value.banner) await dropFiles([stored.banner]);
   invalidateProgramme();
   return { ok: true, value: { ...c.value, slug } };
 }
@@ -324,7 +327,9 @@ export async function setSessionStatus(id: string, status: unknown): Promise<Res
 export async function deleteEvent(slug: string) {
   const sessions = (await list<SessionRow>("sessions")).filter(r => r.event_slug === slug);
   for (const s of sessions) await deleteSession(s.$id);
+  const ev = await eventFor(slug);
   await del("events", slug);
+  if (ev) await dropFiles([ev.banner, ...(ev.guests ?? []).map(g => g.photo)].filter((f): f is string => Boolean(f)));
   invalidateProgramme();
 }
 
@@ -438,6 +443,9 @@ const dropFiles = async (fs: string[]) => {
     try { if (appwriteEnabled()) await deleteFile(BUCKET, f); else memFiles.delete(f); } catch (e) { console.error("slide cleanup", f, e); }
   }
 };
+
+/** Delete a stored image (banner, headshot, profile picture); errors are logged, not thrown. */
+export const deleteStoredFile = (f: string | undefined) => f && validFileId(f) ? dropFiles([f]) : Promise.resolve();
 
 /** Replace a session's deck. The go-live switch is kept as the organiser set it. */
 export async function saveDeck(sessionId: string, name: string, pagesIn: unknown, by: string): Promise<Result<Deck>> {

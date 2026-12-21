@@ -81,6 +81,8 @@ export type SblEvent = {
   sponsors?: Sponsor[];
   resources?: Resource[];
   announcements?: Announcement[];
+  /** Banner image id (served at /api/slides/<banner>); covers use a crop of it. */
+  banner?: string;
   /** Speakers and panellists who aren't members, added for this event only. */
   guests?: Guest[];
 };

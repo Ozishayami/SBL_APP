@@ -7,7 +7,8 @@ import { useHighlights } from "@/components/bookmarks";
 import { recordings, getEvent, sessions } from "@/lib/data";
 import { EventMark, SampleNote, SectionHeader } from "@/components/ui";
 import { ChevronRight, LinkedInIcon, QrIcon } from "@/components/icons";
-import { initials, signOut, useMe } from "@/components/auth";
+import { signOut, useMe } from "@/components/auth";
+import { PhotoPicker } from "@/components/image-upload";
 
 export default function ProfilePage() {
   const [discoverable, setDiscoverable] = useState(true);
@@ -39,7 +40,7 @@ export default function ProfilePage() {
     {tab === "bookmarks" ? <BookmarksList /> : <>
 
     <section className="profile-card">
-      <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "var(--primary)", color: "var(--primary-ink)" }}>{me ? initials(me.name) : ""}</span>
+      {me ? <PhotoPicker key={me.id} name={me.name} photo={me.photo} endpoint="/api/me/photo" size={88} /> : <span className="avatar" style={{ width: 88, height: 88 }} />}
       <h2>{me?.name ?? "\u00a0"}</h2>
       {me && <p className="muted small">@{me.username}{me.role === "organiser" ? " · Organiser" : " · SBL member"}</p>}
       {details && [details.title, details.organization].some(Boolean) && <p>{[details.title, details.organization].filter(Boolean).join(" · ")}</p>}

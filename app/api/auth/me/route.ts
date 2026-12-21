@@ -12,5 +12,6 @@ export async function GET(req: Request) {
     id: s.uid, username: s.u, name: m?.name ?? s.n, role: s.r,
     onboarded: m ? Boolean(m.profile.completedMs) : undefined, // undefined: couldn't check, so don't gate
     title: m?.profile.title, organization: m?.profile.organization,
+    photo: m?.profile.photo ? `/api/slides/${m.profile.photo}` : undefined,
   } }, { headers: { "Cache-Control": "no-store" } });
 }

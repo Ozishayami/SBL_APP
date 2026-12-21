@@ -198,7 +198,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .unread { width: 8px; height: 8px; border-radius: 50%; background: var(--unread); display: inline-block; }
 
 /* ---------- Full-screen player ---------- */
-.player { --hue: 226; min-height: 100dvh; padding: 0 22px 28px; background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, hsl(var(--hue) 65% 45%) 24%, var(--bg)), var(--bg) 70%); animation: rise .35s var(--ease); }
+.player { --hue: 228; min-height: 100dvh; padding: 0 22px 28px; background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, hsl(var(--hue) 65% 45%) 24%, var(--bg)), var(--bg) 70%); animation: rise .35s var(--ease); }
 .player-top, .tx-top { display: flex; align-items: center; justify-content: space-between; padding-top: calc(14px + env(safe-area-inset-top, 0px)); min-height: 66px; }
 .player-top-title { text-align: center; display: flex; flex-direction: column; min-width: 0; }
 .player-top-title small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
@@ -317,7 +317,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .speaker-tile small { font-size: 12px; color: var(--muted); }
 
 /* ---------- Recordings ---------- */
-.feature { --hue: 226; --text: #ffffff; --text-2: rgba(255,255,255,.8); --muted: rgba(255,255,255,.62); --line-soft: rgba(255,255,255,.12); color: var(--text); display: block; margin-top: 20px; padding: 20px; border-radius: 22px; background: radial-gradient(120% 120% at 100% 0%, hsl(var(--hue) 60% 34%), hsl(var(--hue) 62% 14%)); border: 1px solid var(--line-soft); }
+.feature { --hue: 228; --text: #ffffff; --text-2: rgba(255,255,255,.8); --muted: rgba(255,255,255,.62); --line-soft: rgba(255,255,255,.12); color: var(--text); display: block; margin-top: 20px; padding: 20px; border-radius: 22px; background: radial-gradient(120% 120% at 100% 0%, hsl(var(--hue) 60% 34%), hsl(var(--hue) 62% 14%)); border: 1px solid var(--line-soft); }
 .feature h2 { margin-top: 8px; font-size: 24px; letter-spacing: -0.02em; }
 .feature p { color: var(--text-2); margin-top: 4px; }
 .feature-foot { display: flex; align-items: center; gap: 12px; margin-top: 18px; color: var(--text-2); }
@@ -335,7 +335,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .tile { padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 2px; }
 .tile b { font-size: 24px; letter-spacing: -0.03em; }
 .tile span { color: var(--text-2); font-size: 14px; }
-.event-card { --hue: 226; width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 20px; background: linear-gradient(170deg, color-mix(in srgb, hsl(var(--hue) 65% 50%) 18%, var(--surface)), var(--surface) 70%); border: 1px solid var(--line-soft); }
+.event-card { --hue: 228; width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 20px; background: linear-gradient(170deg, color-mix(in srgb, hsl(var(--hue) 65% 50%) 18%, var(--surface)), var(--surface) 70%); border: 1px solid var(--line-soft); }
 .event-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
 .event-card strong { font-size: 16px; line-height: 1.25; letter-spacing: -0.01em; }
 .event-card small { color: var(--muted); font-size: 12.5px; }
@@ -1192,3 +1192,21 @@ a.sponsor { color: var(--text); }
 .guest-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .guest-body small { font-size: 13px; overflow-wrap: anywhere; }
 .guest-row .org-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+/* ---------- Event covers: SBL navy, or a crop of the event banner ---------- */
+.mark { background: linear-gradient(145deg, #2a3f8f, var(--brand-deep, #121e4f)); }
+.mark.banner { background-color: #1a2b6d; background-size: cover; background-position: center; }
+.artwork.has-banner { background-color: #1a2b6d; background-size: cover; background-position: center; }
+.event-banner { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 18px; margin-bottom: 8px; background: #1a2b6d; box-shadow: inset 0 0 0 1px var(--line-soft); }
+.banner-preview { position: relative; margin: 4px 0 8px; }
+.banner-preview img { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 14px; display: block; background: var(--surface); }
+.banner-preview .mark { position: absolute; left: 12px; bottom: -14px; box-shadow: 0 0 0 3px var(--surface); }
+.banner-preview + .org-links { margin-top: 20px; }
+
+/* ---------- Profile pictures ---------- */
+.photo-picker { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.member-form .photo-picker, .profile-form .photo-picker { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
+.photo-btn { position: relative; border-radius: 50%; padding: 0; }
+.photo-busy { position: absolute; inset: 0; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.photo-picker .status-msg { width: 100%; text-align: center; }

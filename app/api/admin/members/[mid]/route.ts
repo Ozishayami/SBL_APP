@@ -16,7 +16,7 @@ export const PATCH = safe(async (req: Request, { params }: Ctx) => {
   if (typeof b.name === "string") patch.name = b.name;
   if (b.role === "member" || b.role === "organiser") patch.role = b.role;
   if (typeof b.active === "boolean") patch.active = b.active;
-  if (b.profile && typeof b.profile === "object") patch.profile = b.profile as MemberPatch["profile"];
+  if (b.profile && typeof b.profile === "object") { const { photo: _p, ...rest } = b.profile as Record<string, unknown>; patch.profile = rest as MemberPatch["profile"]; } // pictures go through …/photo
   let shown: string | undefined;
   if (b.resetPassword === true) patch.password = shown = generatePassword();
   else if (typeof b.password === "string" && b.password) patch.password = shown = b.password;

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/components/interact";
 import { useMe } from "@/components/auth";
+import { PhotoPicker } from "@/components/image-upload";
 
-type Profile = { title?: string; organization?: string; bio?: string; email?: string; phone?: string; completedMs?: number };
+type Profile = { title?: string; organization?: string; bio?: string; email?: string; phone?: string; completedMs?: number; photo?: string };
 type Member = { id: string; username: string; name: string; role: "member" | "organiser"; active: boolean; createdAt: number; profile?: Profile };
 type Shown = { name: string; username: string; password: string; isNew: boolean };
 
@@ -138,6 +139,7 @@ function ProfileForm({ member, onSave }: { member: Member; onSave: (p: Profile) 
   const [busy, setBusy] = useState(false);
   return <form className="member-form profile-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSave(p); setBusy(false); }}>
     <strong>Speaker profile</strong>
+    <PhotoPicker name={member.name} photo={member.profile?.photo ? `/api/slides/${member.profile.photo}` : undefined} endpoint={`/api/admin/members/${member.id}/photo`} size={64} />
     <div className="row2">
       <label className="field"><span>Title</span><input value={p.title ?? ""} onChange={e => setP({ ...p, title: e.target.value })} placeholder="e.g. Partner" /></label>
       <label className="field"><span>Organisation</span><input value={p.organization ?? ""} onChange={e => setP({ ...p, organization: e.target.value })} placeholder="e.g. Firm name" /></label>

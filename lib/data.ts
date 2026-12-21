@@ -47,6 +47,8 @@ export type Session = {
   speakerRoles?: Record<string, string>;
   slides: Slide[];
   recordingId?: string;
+  /** Longer abstract shown on the session (organisers). */
+  description?: string;
 };
 
 export type SblEvent = {
@@ -57,11 +59,29 @@ export type SblEvent = {
   monogram: string;
   hue: number;
   dateLabel: string;
-  days: { day: number; label: string; date: string }[];
+  /** `iso` (YYYY-MM-DD) is the real date; `date` is the short label shown in tabs. */
+  days: { day: number; label: string; date: string; iso?: string }[];
   venue: string;
   description: string;
   status: SessionStatus;
+  // ---- Managed by organisers (real events only; all optional) ----
+  /** Draft events are only visible to organisers. Missing = published (older events). */
+  published?: boolean;
+  address?: string;
+  mapUrl?: string;
+  registrationUrl?: string;
+  cpdPoints?: number;
+  contactEmail?: string;
+  contactPhone?: string;
+  rooms?: string[];
+  sponsors?: Sponsor[];
+  resources?: Resource[];
+  announcements?: Announcement[];
 };
+
+export type Sponsor = { name: string; tier: string; url?: string };
+export type Resource = { title: string; url: string; kind?: string };
+export type Announcement = { id: string; title: string; body?: string; url?: string; at: number; pinned?: boolean };
 
 export type Recording = {
   id: string;
@@ -183,7 +203,14 @@ export function setProgramme(p: Programme) {
   events = p.events; sessions = p.sessions; speakers = p.speakers; quizzes = p.quizzes ?? [];
   isSampleProgramme = p.sample; programmeVersion = p.v;
   recordings = p.sample ? SAMPLE_RECORDINGS : [];
-  activities = p.sample ? SAMPLE_ACTIVITIES : [];
+  activities = p.sample ? SAMPLE_ACTIVITIES : announcementFeed(p.events);
+}
+/** Organiser announcements across events, newest first (pinned first). */
+export function announcementFeed(evs: SblEvent[]): Activity[] {
+  return evs.flatMap(e => (e.announcements ?? []).map(a => ({
+    id: a.id, eventSlug: e.slug, kind: "announcement" as const, label: a.pinned ? "Pinned" : "Announcement",
+    title: a.title, body: a.body, url: a.url, at: a.at, ago: agoLabel(a.at), unread: false, pinned: Boolean(a.pinned),
+  }))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at).slice(0, 30).map(({ pinned: _p, ...a }) => a);
 }
 export const currentProgramme = (): Programme => ({ events, sessions, speakers, quizzes, sample: isSampleProgramme, v: programmeVersion });
 export const getQuizSummary = (id: string) => quizzes.find(q => q.id === id);
@@ -197,7 +224,10 @@ const SAMPLE_RECORDINGS: Recording[] = [
   { id: "rec-ma", sessionId: "day2-panel", title: "M&A trends roundtable", eventSlug: "annual-conference", durationSec: 2960, progressSec: 0, dateLabel: "3 Oct", hasTranscript: false, attendeesOnly: true },
 ];
 
-export type Activity = { id: string; eventSlug: string; kind: "recording" | "announcement" | "slides" | "transcript"; label: string; title: string; ago: string; unread: boolean };
+export type Activity = { id: string; eventSlug: string; kind: "recording" | "announcement" | "slides" | "transcript"; label: string; title: string; ago: string; unread: boolean; at?: number; body?: string; url?: string };
+
+/** "35m", "2h", "3d" from a timestamp. */
+export const agoLabel = (at: number, now = Date.now()) => { const m = Math.max(0, Math.round((now - at) / 60000)); return m < 1 ? "now" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`; };
 
 const SAMPLE_ACTIVITIES: Activity[] = [
   { id: "a1", eventSlug: "annual-conference", kind: "recording", label: "Recording", title: "Opening plenary is now available to attendees", ago: "35m", unread: true },

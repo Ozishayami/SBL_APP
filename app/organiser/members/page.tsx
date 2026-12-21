@@ -6,7 +6,7 @@ import { api } from "@/components/interact";
 import { useMe } from "@/components/auth";
 import { ChevronLeft } from "@/components/icons";
 
-type Profile = { title?: string; organization?: string; bio?: string };
+type Profile = { title?: string; organization?: string; bio?: string; email?: string; phone?: string; completedMs?: number };
 type Member = { id: string; username: string; name: string; role: "member" | "organiser"; active: boolean; createdAt: number; profile?: Profile };
 type Shown = { name: string; username: string; password: string; isNew: boolean };
 
@@ -111,7 +111,9 @@ export default function MembersPage() {
           <strong>{m.name}</strong>
           {m.role === "organiser" && <span className="role-tag">Organiser</span>}
           {!m.active && <span className="role-tag off">Suspended</span>}
-          <span className="row-text">{m.username}{me?.username === m.username ? " · you" : ""}</span>
+          <span className="row-text">{m.username}{me?.username === m.username ? " · you" : ""}{m.profile?.completedMs ? "" : " · profile not set up"}</span>
+          {(m.profile?.title || m.profile?.organization) && <span className="row-text">{[m.profile.title, m.profile.organization].filter(Boolean).join(" · ")}</span>}
+          {(m.profile?.email || m.profile?.phone) && <span className="row-text">{[m.profile.email, m.profile.phone].filter(Boolean).join(" · ")}</span>}
         </span>
         <span className="member-actions">
           <button className={`chip${editing === m.id ? " on" : ""}`} onClick={() => setEditing(editing === m.id ? null : m.id)}>Speaker profile</button>

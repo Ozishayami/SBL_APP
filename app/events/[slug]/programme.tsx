@@ -3,10 +3,28 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { getEvent, sessionsFor, speakersFor, speakers as allSpeakers, type Session, quizForSession } from "@/lib/data";
+import { agoLabel, getEvent, isSampleProgramme, sessionsFor, speakersFor, speakers as allSpeakers, type SblEvent, type Session, quizForSession } from "@/lib/data";
 import { usePlayer } from "@/components/player";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";
+
+/** All-day calendar entry for the event's dates (.ics works with Apple, Google and Outlook calendars). */
+function downloadIcs(e: SblEvent) {
+  const isos = e.days.map(d => d.iso).filter((x): x is string => Boolean(x)).sort();
+  if (!isos.length) return;
+  const end = new Date(isos[isos.length - 1]! + "T00:00:00Z"); end.setUTCDate(end.getUTCDate() + 1);
+  const d = (x: string) => x.replace(/-/g, "");
+  const esc = (t: string) => t.replace(/[\\;,]/g, m => "\\" + m).replace(/\n/g, "\\n");
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NBA-SBL//App//EN", "BEGIN:VEVENT",
+    `UID:${e.slug}@nbasbl-app`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+    `DTSTART;VALUE=DATE:${d(isos[0]!)}`, `DTEND;VALUE=DATE:${d(end.toISOString().slice(0, 10))}`,
+    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc([e.venue, e.address].filter(Boolean).join(", "))}`,
+    `DESCRIPTION:${esc(e.description.slice(0, 500))}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  a.download = `${e.slug}.ics`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
 const platformName = (s: Session) => s.platform === "zoom" ? "Zoom" : s.platform === "meet" ? "Google Meet" : "external link";
 
@@ -33,7 +51,7 @@ export function Programme({ slug }: { slug: string }) {
   return <main className="page">
     <header className="page-top compact">
       <button className="round-btn" onClick={() => router.back()} aria-label="Back"><ChevronLeft /></button>
-      <button className="round-btn" aria-label="Share"><ShareIcon size={20} /></button>
+      <button className="round-btn" aria-label="Share" onClick={() => { const url = window.location.href; if (navigator.share) navigator.share({ title: event.title, url }).catch(() => null); else navigator.clipboard?.writeText(url); }}><ShareIcon size={20} /></button>
     </header>
 
     <section className="event-hero">
@@ -41,10 +59,13 @@ export function Programme({ slug }: { slug: string }) {
       <span className="kicker">{event.kind === "conference" ? "Conference" : "Webinar"} · {event.dateLabel}</span>
       <h1>{event.title}</h1>
       <p>{event.venue}</p>
-      <div className="hero-actions">
+      {isSampleProgramme ? <div className="hero-actions">
         <button className="btn primary">Follow</button>
         <button className="btn">Add to calendar</button>
-      </div>
+      </div> : <div className="hero-actions">
+        {event.registrationUrl && <a className="btn primary" href={event.registrationUrl} target="_blank" rel="noopener noreferrer">Register</a>}
+        {event.days.some(d => d.iso) && <button className="btn" onClick={() => downloadIcs(event)}>Add to calendar</button>}
+      </div>}
     </section>
 
     {live && <section className="live-card" onClick={() => open(live)} role="button" tabIndex={0}>
@@ -58,6 +79,15 @@ export function Programme({ slug }: { slug: string }) {
         <Link href={`/sessions/${live.id}/qa`} className="chip"><QuestionIcon size={15} />Ask a question</Link>
         {liveQuiz && <Link href={`/play/${liveQuiz.id}`} className="chip"><SparkIcon size={15} />Live quiz</Link>}
       </div>
+    </section>}
+
+    {(event.announcements?.length ?? 0) > 0 && <section className="section">
+      <SectionHeader title="Updates" sub="From the organisers" />
+      <ul className="updates">{[...event.announcements!].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.at - a.at).slice(0, 5).map(a => <li key={a.id} className={a.pinned ? "pinned" : ""}>
+        <div className="update-top"><strong>{a.title}</strong><small>{a.pinned ? "Pinned" : agoLabel(a.at)}</small></div>
+        {a.body && <p>{a.body}</p>}
+        {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer"><ExternalIcon size={13} /> Open link</a>}
+      </li>)}</ul>
     </section>}
 
     <section className="section">
@@ -80,7 +110,8 @@ export function Programme({ slug }: { slug: string }) {
             <div className="agenda-body" onClick={() => open(s)} role={actionable ? "button" : undefined} tabIndex={actionable ? 0 : undefined}>
               <div className="agenda-head"><span className="track">{s.track}</span><StatusPill status={s.status} /></div>
               <h3>{s.title}</h3>
-              <p>{s.topic}</p>
+              {s.topic && <p>{s.topic}</p>}
+              {s.description && <p className="agenda-desc">{s.description}</p>}
               <div className="agenda-foot">
                 <span className="stack">{people.map(sp => <Avatar key={sp.id} speaker={sp} size={24} />)}</span>
                 <small>{people.length ? people.map(sp => sp.name).join(", ") : s.room}</small>
@@ -103,10 +134,51 @@ export function Programme({ slug }: { slug: string }) {
       </div>
     </section>}
 
-    <section className="section">
+    {event.description && <section className="section">
       <SectionHeader title="About" />
       <p className="body-text">{event.description}</p>
-    </section>
-    <SampleNote />
+    </section>}
+    <EventInfo event={event} />
+    {isSampleProgramme && <SampleNote />}
   </main>;
+}
+
+/** Venue, attendance details, documents and sponsors (whatever the organisers filled in). */
+function EventInfo({ event }: { event: SblEvent }) {
+  const facts = [
+    event.cpdPoints ? ["CPD", `${event.cpdPoints} ${event.cpdPoints === 1 ? "point" : "points"}`] : null,
+    event.contactEmail ? ["Email", <a key="e" href={`mailto:${event.contactEmail}`}>{event.contactEmail}</a>] : null,
+    event.contactPhone ? ["Phone", <a key="p" href={`tel:${event.contactPhone.replace(/\s/g, "")}`}>{event.contactPhone}</a>] : null,
+  ].filter(Boolean) as [string, React.ReactNode][];
+  const tiers = [...new Set((event.sponsors ?? []).map(s => s.tier))];
+  return <>
+    {(event.address || event.mapUrl) && <section className="section">
+      <SectionHeader title="Venue" />
+      <div className="info-card">
+        <strong>{event.venue}</strong>
+        {event.address && <p>{event.address}</p>}
+        {event.mapUrl && <a className="btn small" href={event.mapUrl} target="_blank" rel="noopener noreferrer"><ExternalIcon size={14} />Open in Maps</a>}
+        {event.rooms?.length ? <small className="muted">Rooms: {event.rooms.join(", ")}</small> : null}
+      </div>
+    </section>}
+    {facts.length > 0 && <section className="section">
+      <SectionHeader title="Good to know" />
+      <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    </section>}
+    {(event.resources?.length ?? 0) > 0 && <section className="section">
+      <SectionHeader title="Documents" />
+      <ul className="list">{event.resources!.map(r => <li key={r.url + r.title}><a className="row" href={r.url} target="_blank" rel="noopener noreferrer">
+        <span className="row-body"><strong>{r.title}</strong><span className="row-text">{r.url.replace(/^https:\/\/(www\.)?/, "").split("/")[0]}</span></span>
+        <ExternalIcon size={16} />
+      </a></li>)}</ul>
+    </section>}
+    {tiers.length > 0 && <section className="section">
+      <SectionHeader title="Sponsors and partners" />
+      {tiers.map(t => <div key={t} className="sponsor-tier"><small>{t}</small>
+        <div className="sponsor-list">{event.sponsors!.filter(s => s.tier === t).map(s => s.url
+          ? <a key={s.name} className="sponsor" href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>
+          : <span key={s.name} className="sponsor">{s.name}</span>)}</div>
+      </div>)}
+    </section>}
+  </>;
 }

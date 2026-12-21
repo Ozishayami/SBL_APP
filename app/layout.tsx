@@ -4,7 +4,7 @@ import { PlayerProvider } from "@/components/player";
 import { AppShell } from "@/components/app-shell";
 import { ProgrammeProvider } from "@/components/programme";
 import { Onboarding } from "@/components/onboarding";
-import { loadProgramme, publicProgramme } from "@/lib/programme-store";
+import { forViewer, loadProgramme, publicProgramme } from "@/lib/programme-store";
 import { COOKIE, verifySession } from "@/lib/auth/session";
 import { SAMPLE_PROGRAMME } from "@/lib/data";
 import { cookies } from "next/headers";
@@ -20,9 +20,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0a0b10" }], width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const signedIn = Boolean(await verifySession((await cookies()).get(COOKIE)?.value));
+  const session = await verifySession((await cookies()).get(COOKIE)?.value);
+  const signedIn = Boolean(session);
   const full = await loadProgramme().catch(e => { console.error("programme", e); return SAMPLE_PROGRAMME; });
-  const programme = signedIn ? full : publicProgramme(full);
+  const visible = forViewer(full, session?.r === "organiser");
+  const programme = signedIn ? visible : publicProgramme(visible);
   return <html lang="en" className={inter.variable}>
     <body>
       <ProgrammeProvider initial={programme} signedIn={signedIn}>

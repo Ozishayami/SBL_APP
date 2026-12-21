@@ -16,6 +16,10 @@ export default function ProfilePage() {
   const [tab, setTab] = useState<"profile" | "bookmarks">("profile");
   const { list } = useHighlights();
   const me = useMe();
+  const [details, setDetails] = useState<{ title?: string; organization?: string; city?: string; practiceAreas?: string[]; linkedin?: string } | null>(null);
+  useEffect(() => {
+    fetch("/api/me", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => d && setDetails(d.profile ?? {})).catch(() => null);
+  }, []);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "bookmarks") setTab("bookmarks");
@@ -37,11 +41,11 @@ export default function ProfilePage() {
       <span className="avatar" style={{ width: 76, height: 76, fontSize: 26, background: "var(--primary)", color: "var(--primary-ink)" }}>{me ? initials(me.name) : ""}</span>
       <h2>{me?.name ?? "\u00a0"}</h2>
       {me && <p className="muted small">@{me.username}{me.role === "organiser" ? " · Organiser" : " · SBL member"}</p>}
-      <p>Associate · Firm name</p>
-      <p className="muted small">Lagos · Business Law</p>
+      {details && [details.title, details.organization].some(Boolean) && <p>{[details.title, details.organization].filter(Boolean).join(" · ")}</p>}
+      {details && (details.city || details.practiceAreas?.length) ? <p className="muted small">{[details.city, ...(details.practiceAreas ?? []).slice(0, 2)].filter(Boolean).join(" · ")}</p> : null}
       <div className="hero-actions">
-        <button className="btn"><LinkedInIcon size={16} />LinkedIn</button>
-        <button className="btn">Edit profile</button>
+        {details?.linkedin && <a className="btn" href={details.linkedin} target="_blank" rel="noopener noreferrer"><LinkedInIcon size={16} />LinkedIn</a>}
+        <Link className="btn" href="/onboarding?edit=1">Edit profile</Link>
       </div>
     </section>
 

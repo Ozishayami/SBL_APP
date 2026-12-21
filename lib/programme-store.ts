@@ -2,8 +2,9 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { appwriteEnabled, deleteFile, deleteRow, getRow, listRows, upsertRow, uploadFile, viewFile, type Row } from "@/lib/appwrite";
 import { listMembers, type Member } from "@/lib/auth/members";
+import { dayTabLabel, rangeLabel } from "@/lib/dates";
 import { listQuizRows, summaries, type QuizRow } from "@/lib/quiz-store";
-import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, type ExternalPlatform, type Programme, type SblEvent, type Session, type SessionStatus, type Slide, type Speaker } from "@/lib/data";
+import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, type ExternalPlatform, type Programme, type SblEvent, type Session, type SessionStatus, type Slide, type Speaker, type Sponsor, type Resource, type Announcement } from "@/lib/data";
 
 /**
  * The organisers' programme, stored in Appwrite:
@@ -101,11 +102,23 @@ export async function loadProgramme(fresh = false): Promise<Programme> {
   return p;
 }
 
+/** Members don't see draft events (or their sessions and quizzes); organisers see everything. */
+export function forViewer(p: Programme, organiser: boolean): Programme {
+  if (organiser || p.sample || !p.events.some(e => e.published === false)) return p;
+  const events = p.events.filter(e => e.published !== false);
+  const slugs = new Set(events.map(e => e.slug));
+  const sessions = p.sessions.filter(s => slugs.has(s.eventSlug));
+  const ids = new Set(sessions.map(s => s.id));
+  const used = new Set(sessions.flatMap(s => s.speakerIds));
+  return { ...p, events, sessions, quizzes: p.quizzes.filter(q => ids.has(q.sessionId)), speakers: p.speakers.filter(sp => used.has(sp.id)) };
+}
+
 /** What a signed-out visitor (open Q&A link) may see: titles and times only. */
 export const publicProgramme = (p: Programme): Programme => ({
   ...p,
   speakers: [],
   quizzes: [],
+  events: p.events.map(({ announcements: _a, resources: _r, contactEmail: _e, contactPhone: _p, ...e }) => e),
   sessions: p.sessions.map(s => ({ ...s, speakerIds: [], speakerRoles: {}, slides: [], meetingUrl: undefined, recordingId: undefined })),
 });
 
@@ -120,6 +133,10 @@ const suffix = () => randomBytes(2).toString("hex");
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
+const isoDate = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")) ? v : undefined;
+const httpsUrl = (v: unknown, max = 500) => { const t = str(v, max); if (!t) return undefined; const u = /^https?:\/\//i.test(t) ? t : "https://" + t; return /^https?:\/\/[^\s/$.?#][^\s]*$/i.test(u) ? u.replace(/^http:/i, "https:") : null; };
+const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+
 export function cleanEvent(b: Record<string, unknown>): Result<Omit<SblEvent, "slug">> {
   const title = str(b.title, 160);
   if (!title) return { ok: false, error: "Enter the event title." };
@@ -127,20 +144,56 @@ export function cleanEvent(b: Record<string, unknown>): Result<Omit<SblEvent, "s
   const rawDays = Array.isArray(b.days) ? b.days.slice(0, 14) : [];
   const days = rawDays.map((d, i) => {
     const o = (d ?? {}) as Record<string, unknown>;
-    return { day: i + 1, label: str(o.label, 20) || `Day ${i + 1}`, date: str(o.date, 20) };
+    const iso = isoDate(o.iso);
+    return { day: i + 1, label: str(o.label, 20) || `Day ${i + 1}`, date: str(o.date, 20) || (iso ? dayTabLabel(iso) : ""), ...(iso ? { iso } : {}) };
   });
+  const isos = days.map(d => d.iso).filter((x): x is string => Boolean(x));
+  const link = (v: unknown, what: string): Result<string | undefined> => { const u = httpsUrl(v); return u === null ? { ok: false, error: `${what}: enter a web address (https://…).` } : { ok: true, value: u }; };
+  const reg = link(b.registrationUrl, "Registration link"); if (!reg.ok) return reg;
+  const map = link(b.mapUrl, "Map link"); if (!map.ok) return map;
+  const email = str(b.contactEmail, 160);
+  if (email && !EMAIL.test(email)) return { ok: false, error: "Contact email doesn't look right." };
+  const phone = str(b.contactPhone, 24);
+  if (phone && !/^\+?[0-9 ()-]{7,24}$/.test(phone)) return { ok: false, error: "Contact phone: digits, spaces and an optional +." };
+  const cpd = Number(b.cpdPoints);
+  const rooms = [...new Set((Array.isArray(b.rooms) ? b.rooms : []).map(r => str(r, 60)).filter(Boolean))].slice(0, 30);
+  const sponsors: Sponsor[] = [];
+  for (const x of (Array.isArray(b.sponsors) ? b.sponsors : []).slice(0, 40)) {
+    const o = (x ?? {}) as Record<string, unknown>; const name = str(o.name, 80); if (!name) continue;
+    const url = httpsUrl(o.url); if (url === null) return { ok: false, error: `Sponsor “${name}”: the website must be a web address.` };
+    sponsors.push({ name, tier: str(o.tier, 30) || "Partner", ...(url ? { url } : {}) });
+  }
+  const resources: Resource[] = [];
+  for (const x of (Array.isArray(b.resources) ? b.resources : []).slice(0, 40)) {
+    const o = (x ?? {}) as Record<string, unknown>; const t = str(o.title, 120); if (!t) continue;
+    const url = httpsUrl(o.url); if (!url) return { ok: false, error: `Document “${t}”: add a link (https://…).` };
+    resources.push({ title: t, url, ...(str(o.kind, 20) ? { kind: str(o.kind, 20) } : {}) });
+  }
+  const announcements: Announcement[] = (Array.isArray(b.announcements) ? b.announcements : []).slice(0, 100).flatMap(x => {
+    const o = (x ?? {}) as Record<string, unknown>; const t = str(o.title, 140);
+    if (!t || typeof o.id !== "string" || !/^an[0-9a-f]{8}$/.test(o.id) || typeof o.at !== "number") return [];
+    const url = httpsUrl(o.url);
+    return [{ id: o.id, title: t, at: o.at, ...(str(o.body, 1000) ? { body: str(o.body, 1000) } : {}), ...(url ? { url } : {}), ...(o.pinned === true ? { pinned: true } : {}) }];
+  });
+  const opt = <T,>(k: string, v: T | undefined | "" | 0) => v ? { [k]: v } : {};
   return {
     ok: true,
     value: {
       title, shortTitle,
       kind: oneOf<EventKind>(b.kind, ["conference", "webinar"], "conference"),
       monogram: (str(b.monogram, 3) || initials(shortTitle)).toUpperCase(),
-      hue: Number.isFinite(b.hue) ? Math.round(Number(b.hue)) % 360 : 226,
-      dateLabel: str(b.dateLabel, 40),
+      hue: Number.isFinite(Number(b.hue)) ? ((Math.round(Number(b.hue)) % 360) + 360) % 360 : 226,
+      dateLabel: str(b.dateLabel, 40) || rangeLabel(isos),
       days: days.length ? days : [{ day: 1, label: "Day 1", date: "" }],
       venue: str(b.venue, 160),
-      description: str(b.description, 2000),
+      description: str(b.description, 4000),
       status: oneOf(b.status, STATUSES, "upcoming"),
+      published: b.published !== false,
+      ...opt("address", str(b.address, 240)), ...opt("mapUrl", map.value), ...opt("registrationUrl", reg.value),
+      ...opt("cpdPoints", Number.isFinite(cpd) && cpd > 0 && cpd <= 100 ? Math.round(cpd * 10) / 10 : 0),
+      ...opt("contactEmail", email.toLowerCase()), ...opt("contactPhone", phone),
+      ...(rooms.length ? { rooms } : {}), ...(sponsors.length ? { sponsors } : {}), ...(resources.length ? { resources } : {}),
+      ...(announcements.length ? { announcements } : {}),
     },
   };
 }
@@ -161,6 +214,7 @@ export function cleanSession(b: Record<string, unknown>, ev: SblEvent, memberIds
     ok: true,
     value: {
       eventSlug: ev.slug, title, topic: str(b.topic, 300), day, start, end,
+      ...(str(b.description, 4000) ? { description: str(b.description, 4000) } : {}),
       room: str(b.room, 80),
       track: oneOf(b.track, TRACKS, "Plenary"),
       status: oneOf(b.status, STATUSES, "upcoming"),
@@ -176,8 +230,8 @@ export async function realEvents(): Promise<SblEvent[]> {
   return (await list<EventRow>("events")).map(r => ({ ...parse<Omit<SblEvent, "slug">>(r.data, {} as Omit<SblEvent, "slug">), slug: r.$id }));
 }
 
-export async function createEvent(b: Record<string, unknown>): Promise<Result<SblEvent>> {
-  const c = cleanEvent(b);
+export async function createEvent(input: Record<string, unknown>): Promise<Result<SblEvent>> {
+  const c = cleanEvent({ ...input, published: input.published === true }); // new events start as drafts
   if (!c.ok) return c;
   const existing = new Set((await list<EventRow>("events")).map(r => r.$id));
   let slug = slugify(c.value.shortTitle) || "event";
@@ -187,13 +241,50 @@ export async function createEvent(b: Record<string, unknown>): Promise<Result<Sb
   return { ok: true, value: { ...c.value, slug } };
 }
 
+/** Update an event. Fields left out of `b` keep their stored values. */
 export async function updateEvent(slug: string, b: Record<string, unknown>): Promise<Result<SblEvent>> {
-  if (!(await get<EventRow>("events", slug))) return { ok: false, error: "No such event." };
-  const c = cleanEvent(b);
+  const row = await get<EventRow>("events", slug);
+  if (!row) return { ok: false, error: "No such event." };
+  const stored = parse<Record<string, unknown>>(row.data, {});
+  const c = cleanEvent({ ...stored, ...b });
   if (!c.ok) return c;
   await put("events", slug, { data: JSON.stringify(c.value) });
   invalidateProgramme();
   return { ok: true, value: { ...c.value, slug } };
+}
+
+// ---------- announcements ----------
+export async function addAnnouncement(slug: string, b: Record<string, unknown>): Promise<Result<Announcement>> {
+  const row = await get<EventRow>("events", slug);
+  if (!row) return { ok: false, error: "No such event." };
+  const title = str(b.title, 140);
+  if (!title) return { ok: false, error: "Write a headline." };
+  const url = httpsUrl(b.url); if (url === null) return { ok: false, error: "Link: enter a web address (https://…)." };
+  const a: Announcement = { id: "an" + randomBytes(4).toString("hex"), title, at: Date.now(), ...(str(b.body, 1000) ? { body: str(b.body, 1000) } : {}), ...(url ? { url } : {}), ...(b.pinned === true ? { pinned: true } : {}) };
+  const stored = parse<Record<string, unknown>>(row.data, {});
+  const list = [a, ...((stored.announcements as Announcement[] | undefined) ?? [])].slice(0, 100);
+  const r = await updateEvent(slug, { announcements: list });
+  return r.ok ? { ok: true, value: a } : r;
+}
+export async function editAnnouncement(slug: string, id: string, patch: { pinned?: boolean; remove?: boolean }): Promise<Result<null>> {
+  const row = await get<EventRow>("events", slug);
+  if (!row) return { ok: false, error: "No such event." };
+  const list = (parse<Record<string, unknown>>(row.data, {}).announcements as Announcement[] | undefined) ?? [];
+  if (!list.some(a => a.id === id)) return { ok: false, error: "No such announcement." };
+  const next = patch.remove ? list.filter(a => a.id !== id) : list.map(a => a.id === id ? { ...a, pinned: Boolean(patch.pinned) || undefined } : a);
+  const r = await updateEvent(slug, { announcements: next });
+  return r.ok ? { ok: true, value: null } : r;
+}
+
+/** Quick status change from the event console. */
+export async function setSessionStatus(id: string, status: unknown): Promise<Result<null>> {
+  if (!STATUSES.includes(status as SessionStatus)) return { ok: false, error: "Unknown status." };
+  const row = await get<SessionRow>("sessions", id);
+  if (!row) return { ok: false, error: "No such session." };
+  const d = parse<Record<string, unknown>>(row.data, {});
+  await put("sessions", id, { data: JSON.stringify({ ...d, status }) });
+  invalidateProgramme();
+  return { ok: true, value: null };
 }
 
 export async function deleteEvent(slug: string) {

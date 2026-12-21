@@ -1,3 +1,4 @@
+import { PRACTICE_AREAS } from "@/lib/practice-areas";
 import "server-only";
 import { randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -30,14 +31,51 @@ export async function checkPassword(pw: string, stored: string): Promise<boolean
 const WORDS = "amber anchor atlas beacon cedar coral delta ember falcon harbor island jasper kite lagoon maple meadow nova onyx orbit pebble quartz raven river sable summit tango tide velvet willow zephyr".split(" ");
 export const generatePassword = () => `${WORDS[randomInt(WORDS.length)]}-${WORDS[randomInt(WORDS.length)]}-${randomInt(1000, 10000)}`;
 
-/** Public speaker profile shown in the programme when the member speaks at a session. */
-export type Profile = { title?: string; organization?: string; bio?: string };
+/** A member's profile, filled in at onboarding (and editable later).
+ *  Public to other members when the member speaks: title, organization, bio.
+ *  Seen only by the member and organisers: email, phone. */
+export type Profile = {
+  title?: string; organization?: string; bio?: string;
+  practiceAreas?: string[]; yearOfCall?: number; city?: string;
+  email?: string; phone?: string; linkedin?: string;
+  completedMs?: number; // onboarding finished (set by the server)
+};
 export type Member = { id: string; username: string; name: string; role: Role; active: boolean; createdAt: number; sessionVersion: number; profile: Profile };
+
+const AREA_SET = new Set<string>(PRACTICE_AREAS);
+export { PRACTICE_AREAS };
+
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_RE = /^\+?[0-9 ()-]{7,20}$/;
+const LINKEDIN_RE = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/[A-Za-z0-9\-_%/.]+$/;
 
 export function cleanProfile(p: unknown): Profile {
   const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
   const str = (v: unknown, n: number) => typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined;
-  return { title: str(o.title, 120), organization: str(o.organization, 160), bio: str(o.bio, 2000) };
+  const match = (v: unknown, re: RegExp, n: number) => { const t = str(v, n); return t && re.test(t) ? t : undefined; };
+  const year = typeof o.yearOfCall === "number" && Number.isInteger(o.yearOfCall) && o.yearOfCall >= 1950 && o.yearOfCall <= new Date().getFullYear() ? o.yearOfCall : undefined;
+  const areas = Array.isArray(o.practiceAreas) ? [...new Set(o.practiceAreas.filter((a): a is string => typeof a === "string" && AREA_SET.has(a)))].slice(0, 8) : [];
+  let linkedin = str(o.linkedin, 200);
+  if (linkedin && !/^https?:\/\//.test(linkedin)) linkedin = "https://" + linkedin;
+  linkedin = linkedin?.replace(/^http:/, "https:");
+  const out: Profile = {
+    title: str(o.title, 120), organization: str(o.organization, 160), bio: str(o.bio, 2000),
+    practiceAreas: areas.length ? areas : undefined, yearOfCall: year, city: str(o.city, 80),
+    email: match(o.email, EMAIL_RE, 160)?.toLowerCase(), phone: match(o.phone, PHONE_RE, 20),
+    linkedin: linkedin && LINKEDIN_RE.test(linkedin) ? linkedin : undefined,
+    completedMs: typeof o.completedMs === "number" && o.completedMs > 0 ? o.completedMs : undefined,
+  };
+  for (const k of Object.keys(out) as (keyof Profile)[]) if (out[k] === undefined) delete out[k];
+  return out;
+}
+
+/** Which submitted contact fields were rejected (so the form can say so). */
+export function invalidContact(p: Record<string, unknown>): string | null {
+  const t = (v: unknown) => typeof v === "string" ? v.trim() : "";
+  if (t(p.email) && !EMAIL_RE.test(t(p.email))) return "That email address doesn't look right.";
+  if (t(p.phone) && !PHONE_RE.test(t(p.phone))) return "Phone: digits only, with an optional + and spaces.";
+  if (t(p.linkedin)) { const l = /^https?:\/\//.test(t(p.linkedin)) ? t(p.linkedin).replace(/^http:/, "https:") : "https://" + t(p.linkedin); if (!LINKEDIN_RE.test(l)) return "LinkedIn: paste your profile link, e.g. linkedin.com/in/your-name."; }
+  return null;
 }
 const parseProfile = (s: unknown): Profile => { try { return typeof s === "string" ? cleanProfile(JSON.parse(s)) : {}; } catch { return {}; } };
 type MemberRow = Row & { username: string; name: string; role: Role; password_hash: string; active: boolean; created_at: number; session_version: number; profile?: string | null };
@@ -105,7 +143,8 @@ export async function updateMember(id: string, patch: MemberPatch): Promise<Crea
   const data: Partial<MemberRow> = {};
   if (patch.name !== undefined) { const n = patch.name.trim().slice(0, 120); if (!n) return { ok: false, status: 400, error: "Enter the member's name." }; data.name = n; }
   if (patch.role !== undefined) data.role = patch.role;
-  if (patch.profile !== undefined) data.profile = JSON.stringify(cleanProfile(patch.profile));
+  // Profile changes merge into what's stored, so a form that edits some fields keeps the others.
+  if (patch.profile !== undefined) data.profile = JSON.stringify(cleanProfile({ ...parseProfile(row.profile), ...patch.profile }));
   if (patch.active !== undefined) data.active = patch.active;
   if (patch.password !== undefined) {
     if (patch.password.length < MIN_PASSWORD) return { ok: false, status: 400, error: `Password must be at least ${MIN_PASSWORD} characters.` };

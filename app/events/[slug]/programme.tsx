@@ -55,7 +55,8 @@ export function Programme({ slug }: { slug: string }) {
     </header>
 
     <section className="event-hero">
-      <EventMark event={event} size={72} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {event.banner ? <img className="event-banner" src={`/api/slides/${event.banner}`} alt="" /> : <EventMark event={event} size={72} />}
       <span className="kicker">{event.kind === "conference" ? "Conference" : "Webinar"} · {event.dateLabel}</span>
       <h1>{event.title}</h1>
       <p>{event.venue}</p>

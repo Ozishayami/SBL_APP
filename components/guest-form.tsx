@@ -4,24 +4,9 @@ import { useRef, useState } from "react";
 import type { Guest } from "@/lib/data";
 import { api } from "@/components/interact";
 import { Avatar } from "@/components/ui";
+import { postImage, shrinkImage } from "@/components/image-upload";
 
 /** Event-only speakers: the add/edit form used in the event console and on the voice-naming page. */
-
-const SIZE = 400;
-
-/** Crop to a centred square and shrink to 400 px, so headshots stay small. */
-async function shrink(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file).catch(() => null);
-  if (!img) throw new Error("That file isn't a photo this browser can read.");
-  const side = Math.min(img.width, img.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = Math.min(SIZE, side);
-  canvas.getContext("2d")!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob(b => {
-    if (b && b.type === "image/webp") return resolve(b);
-    canvas.toBlob(j => j ? resolve(j) : reject(new Error("Could not process the photo.")), "image/jpeg", 0.85); // Safari: no WebP
-  }, "image/webp", 0.85));
-}
 
 export const blankGuest = (): Omit<Guest, "id"> & { id?: string } => ({ name: "", title: "", organization: "", bio: "", linkedin: "", photo: "" });
 
@@ -47,10 +32,8 @@ export function GuestForm({ slug, initial, sessionId, onSaved, onCancel, compact
     if (!f) return;
     setErr(""); setBusy("photo");
     try {
-      const blob = await shrink(f);
-      const res = await fetch("/api/admin/photos", { method: "POST", headers: { "Content-Type": blob.type }, body: blob }).catch(() => null);
-      const d = await res?.json().catch(() => ({})) as { f?: string; error?: string } | undefined;
-      if (!res?.ok || !d?.f) throw new Error(d?.error ?? "Could not upload the photo.");
+      const blob = await shrinkImage(f, { square: 400 });
+      const d = await postImage<{ f: string }>("/api/admin/photos", blob);
       set("photo", d.f);
       setPreview(URL.createObjectURL(blob));
     } catch (e) { setErr((e as Error).message); }

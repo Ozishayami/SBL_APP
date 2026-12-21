@@ -55,3 +55,23 @@ describe("event-only speakers", () => {
     expect(data.getSession(s.value.id)!.speakerIds).toEqual([]);
   });
 });
+
+describe("banners and pictures", () => {
+  it("keeps a valid banner id and drops anything else", () => {
+    const ok = store.cleanEvent({ title: "T", banner: "p" + "a".repeat(24) });
+    expect(ok.ok && ok.value.banner).toBe("p" + "a".repeat(24));
+    const bad = store.cleanEvent({ title: "T", banner: "../etc/passwd" });
+    expect(bad.ok && "banner" in bad.value).toBe(false);
+  });
+
+  it("puts a member's picture on their speaker card", async () => {
+    const members = await import("@/lib/auth/members");
+    const m = await members.createMember({ username: "pic.member", name: "Pic Member", role: "member", password: "longenough1" });
+    if (!m.ok) throw new Error("setup");
+    await members.updateMember(m.member.id, { profile: { photo: "p" + "b".repeat(24) } });
+    const sp = store.speakerFromMember((await members.getMember(m.member.id))!);
+    expect(sp.photo).toBe("/api/slides/p" + "b".repeat(24));
+    await members.updateMember(m.member.id, { profile: { photo: "not-an-id" } });
+    expect((await members.getMember(m.member.id))!.profile.photo).toBeUndefined();
+  });
+});

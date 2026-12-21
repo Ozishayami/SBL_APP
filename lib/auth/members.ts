@@ -39,6 +39,7 @@ export type Profile = {
   practiceAreas?: string[]; yearOfCall?: number; city?: string;
   email?: string; phone?: string; linkedin?: string;
   completedMs?: number; // onboarding finished (set by the server)
+  photo?: string;       // stored image id of the profile picture (set by the photo routes only)
 };
 export type Member = { id: string; username: string; name: string; role: Role; active: boolean; createdAt: number; sessionVersion: number; profile: Profile };
 
@@ -64,6 +65,7 @@ export function cleanProfile(p: unknown): Profile {
     email: match(o.email, EMAIL_RE, 160)?.toLowerCase(), phone: match(o.phone, PHONE_RE, 20),
     linkedin: linkedin && LINKEDIN_RE.test(linkedin) ? linkedin : undefined,
     completedMs: typeof o.completedMs === "number" && o.completedMs > 0 ? o.completedMs : undefined,
+    photo: typeof o.photo === "string" && /^p[0-9a-f]{24}$/.test(o.photo) ? o.photo : undefined,
   };
   for (const k of Object.keys(out) as (keyof Profile)[]) if (out[k] === undefined) delete out[k];
   return out;

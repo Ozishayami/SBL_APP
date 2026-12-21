@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EventMark } from "@/components/ui";
+import { postImage, shrinkImage } from "@/components/image-upload";
 import type { Guest, SblEvent, Session } from "@/lib/data";
 import { api } from "@/components/interact";
 import { rangeLabel } from "@/lib/dates";
@@ -9,15 +11,16 @@ import { rangeLabel } from "@/lib/dates";
 export type EventInput = Pick<SblEvent, "title" | "shortTitle" | "kind" | "dateLabel" | "venue" | "description" | "status" | "hue"> & {
   days: { label: string; date: string; iso?: string }[];
   address: string; mapUrl: string; registrationUrl: string; cpdPoints: string; contactEmail: string; contactPhone: string; rooms: string;
+  banner: string; // stored image id, "" for none
 };
-export const blankEvent = (): EventInput => ({ title: "", shortTitle: "", kind: "conference", dateLabel: "", venue: "", description: "", status: "upcoming", hue: 226, days: [{ label: "Day 1", date: "", iso: "" }], address: "", mapUrl: "", registrationUrl: "", cpdPoints: "", contactEmail: "", contactPhone: "", rooms: "" });
+export const blankEvent = (): EventInput => ({ title: "", shortTitle: "", kind: "conference", dateLabel: "", venue: "", description: "", status: "upcoming", hue: 226, days: [{ label: "Day 1", date: "", iso: "" }], address: "", mapUrl: "", registrationUrl: "", cpdPoints: "", contactEmail: "", contactPhone: "", rooms: "", banner: "" });
 export const eventInputFrom = (e: SblEvent): EventInput => ({
   title: e.title, shortTitle: e.shortTitle, kind: e.kind,
   // An automatic date range is left blank so it follows the days when they change.
   dateLabel: e.dateLabel === rangeLabel(e.days.map(d => d.iso).filter((x): x is string => Boolean(x))) ? "" : e.dateLabel, venue: e.venue, description: e.description, status: e.status, hue: e.hue,
   days: e.days.map(d => ({ label: d.label, date: d.date, iso: d.iso ?? "" })),
   address: e.address ?? "", mapUrl: e.mapUrl ?? "", registrationUrl: e.registrationUrl ?? "", cpdPoints: e.cpdPoints ? String(e.cpdPoints) : "",
-  contactEmail: e.contactEmail ?? "", contactPhone: e.contactPhone ?? "", rooms: (e.rooms ?? []).join(", "),
+  contactEmail: e.contactEmail ?? "", contactPhone: e.contactPhone ?? "", rooms: (e.rooms ?? []).join(", "), banner: e.banner ?? "",
 });
 /** Body for the API. Day labels like "Mon 6" and the date range are filled in by the server from the dates. */
 export const eventPayload = (v: EventInput) => ({
@@ -26,7 +29,33 @@ export const eventPayload = (v: EventInput) => ({
   days: v.days.map(d => ({ label: d.label, iso: d.iso || undefined, date: d.iso ? "" : d.date })),
   dateLabel: v.dateLabel,
 });
-const HUES = [{ h: 226, n: "SBL navy" }, { h: 205, n: "Blue" }, { h: 168, n: "Teal" }, { h: 145, n: "Green" }, { h: 32, n: "Amber" }, { h: 4, n: "Red" }, { h: 330, n: "Rose" }, { h: 265, n: "Violet" }];
+/** Event banner: shown wide on the event page; covers and icons use a centred crop of it. */
+function BannerPicker({ value, onChange, monogram }: { value: string; onChange: (f: string) => void; monogram: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true); setErr("");
+    try { onChange((await postImage<{ f: string }>("/api/admin/photos", await shrinkImage(f, { maxWidth: 1600 }))).f); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+    if (input.current) input.current.value = "";
+  };
+  return <div className="field"><span>Banner <small className="muted">(optional · wide image, about 3:1)</small></span>
+    {value ? <div className="banner-preview">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/api/slides/${value}`} alt="Event banner" />
+      <EventMark event={{ monogram, banner: value }} size={56} />
+    </div> : <p className="muted small">No banner: covers use the SBL navy with the event’s initials.</p>}
+    <div className="org-links">
+      <button type="button" className="chip" onClick={() => input.current?.click()} disabled={busy}>{busy ? "Uploading…" : value ? "Change banner" : "Upload banner"}</button>
+      {value && <button type="button" className="chip" onClick={() => onChange("")} disabled={busy}>Remove</button>}
+    </div>
+    {err && <p className="status-msg error" role="alert">{err}</p>}
+    <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
+  </div>;
+}
 
 export function EventForm({ value, onChange }: { value: EventInput; onChange: (v: EventInput) => void }) {
   const set = <K extends keyof EventInput>(k: K, v: EventInput[K]) => onChange({ ...value, [k]: v });
@@ -41,9 +70,7 @@ export function EventForm({ value, onChange }: { value: EventInput; onChange: (v
           <select value={value.kind} onChange={e => set("kind", e.target.value as EventInput["kind"])}><option value="conference">Conference</option><option value="webinar">Webinar</option></select>
         </label>
       </div>
-      <div className="field"><span>Colour</span>
-        <div className="hue-pick" role="radiogroup" aria-label="Event colour">{HUES.map(c => <button type="button" key={c.h} role="radio" aria-checked={value.hue === c.h} aria-label={c.n} className={value.hue === c.h ? "on" : ""} style={{ background: `hsl(${c.h} 62% 34%)` }} onClick={() => set("hue", c.h)} />)}</div>
-      </div>
+      <BannerPicker value={value.banner} onChange={f => set("banner", f)} monogram={(value.shortTitle || value.title).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("") || "E"} />
       <label className="field"><span>About the event</span><textarea rows={4} value={value.description} onChange={e => set("description", e.target.value)} maxLength={4000} placeholder="Theme, who it's for, what attendees get." /></label>
     </fieldset>
 

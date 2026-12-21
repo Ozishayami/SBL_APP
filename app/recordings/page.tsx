@@ -24,7 +24,7 @@ export default function RecordingsPage() {
     <h1 className="title-lg">Recordings</h1>
     <p className="lede">Replays of past sessions, with transcripts and subtitles.</p>
 
-    <Link href={`/listen/${featured.id}`} className="feature" style={{ "--hue": fev.hue } as React.CSSProperties}>
+    <Link href={`/listen/${featured.id}`} className="feature">
       <span className="kicker">Recently added</span>
       <h2>{featured.title}</h2>
       <p>{fev.title}</p>

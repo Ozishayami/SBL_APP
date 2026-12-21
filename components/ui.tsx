@@ -3,8 +3,11 @@ import type { SessionStatus, Speaker, SblEvent } from "@/lib/data";
 import { ChevronRight } from "./icons";
 
 /** Rounded-square event mark (the app's equivalent of a company logo tile). */
-export function EventMark({ event, size = 48 }: { event: Pick<SblEvent, "monogram" | "hue">; size?: number }) {
-  return <span className="mark" style={{ width: size, height: size, fontSize: size * 0.34, background: `linear-gradient(145deg, hsl(${event.hue} 45% 32%), hsl(${event.hue} 50% 18%))` }}>{event.monogram}</span>;
+/** Event cover: a centred crop of the event banner, else SBL navy with the event's initials. */
+export function EventMark({ event, size = 48 }: { event: Pick<SblEvent, "monogram"> & { banner?: string }; size?: number }) {
+  const style = { width: size, height: size, fontSize: size * 0.34 };
+  if (event.banner) return <span className="mark banner" style={{ ...style, backgroundImage: `url(/api/slides/${event.banner})` }} role="img" aria-label="" />;
+  return <span className="mark" style={style}>{event.monogram}</span>;
 }
 
 export function Avatar({ speaker, size = 40 }: { speaker: Pick<Speaker, "initials" | "hue" | "name"> & { photo?: string }; size?: number }) {

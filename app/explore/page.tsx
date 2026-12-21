@@ -61,7 +61,7 @@ export default function ExplorePage() {
 
 function EventCard({ slug }: { slug: string }) {
   const e = getEvent(slug)!;
-  return <Link href={`/events/${slug}`} className="event-card" style={{ "--hue": e.hue } as React.CSSProperties}>
+  return <Link href={`/events/${slug}`} className="event-card">
     <div className="event-card-top"><EventMark event={e} size={44} /><StatusPill status={e.status} /></div>
     <strong>{e.title}</strong>
     <small>{e.dateLabel} · {e.venue}</small>

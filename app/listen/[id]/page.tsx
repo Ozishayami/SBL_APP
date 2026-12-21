@@ -66,7 +66,7 @@ export default function PlayerPage() {
   const current = paras.reduce<(typeof paras)[number] | undefined>((acc, para) => para.start <= clock ? para : acc, undefined) ?? paras[0];
   const currentSpeaker = current ? displayFor(labelled.who(current.speaker)) : null;
 
-  return <main className="player" style={{ "--hue": event.hue } as React.CSSProperties}>
+  return <main className="player">
     <header className="player-top">
       <button className="round-btn ghost" onClick={() => router.back()} aria-label="Close player"><ChevronDown /></button>
       <div className="player-top-title"><small>{live ? "Live from" : "Playing from"}</small><strong>{event.shortTitle}</strong></div>
@@ -79,8 +79,8 @@ export default function PlayerPage() {
       <button role="tab" aria-selected={view === "slides"} className={view === "slides" ? "on" : ""} onClick={() => setView("slides")} disabled={!slides.length}>Slides{slides.length ? ` · ${slides.length}` : ""}</button>
     </div>
 
-    {view === "cover" || !slides.length ? <div className="artwork">
-      <EventMark event={event} size={132} />
+    {view === "cover" || !slides.length ? <div className={event.banner ? "artwork has-banner" : "artwork"} style={event.banner ? { backgroundImage: `url(/api/slides/${event.banner})` } : undefined}>
+      {!event.banner && <EventMark event={event} size={132} />}
       {live && (p.offline ? <span className="art-live off">OFF AIR</span> : <span className="art-live"><i className="live-dot" />LIVE</span>)}
     </div> : <div className="slide-stage">
       {slides[slide].image ? <div className="slide-card image">

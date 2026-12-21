@@ -79,7 +79,8 @@ export default function QaPage() {
       {msg && <p className={msg.error ? "qa-msg error" : "qa-msg"} role="status">{msg.text}</p>}
     </form> : <p className="offline-note">Questions are closed for this session.</p>}
 
-    <div className="seg qa-sort" role="tablist">
+    <div className="seg qa-sort" role="tablist" style={{ "--i": sort === "new" ? 1 : 0 } as React.CSSProperties}>
+      <i className="glider" aria-hidden />
       <button role="tab" aria-selected={sort === "top"} className={sort === "top" ? "on" : ""} onClick={() => setSort("top")}>Top</button>
       <button role="tab" aria-selected={sort === "new"} className={sort === "new" ? "on" : ""} onClick={() => setSort("new")}>New</button>
     </div>

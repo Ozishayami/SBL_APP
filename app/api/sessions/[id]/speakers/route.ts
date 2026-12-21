@@ -20,7 +20,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 /** Organiser only: replace the session's labels. */
 export async function PUT(req: Request, { params }: Ctx) {
-  await loadProgramme();
+  await loadProgramme(true); // fresh: a speaker may have been added a moment ago on another server instance
   const { id } = await params;
   if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });

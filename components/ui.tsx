@@ -7,7 +7,9 @@ export function EventMark({ event, size = 48 }: { event: Pick<SblEvent, "monogra
   return <span className="mark" style={{ width: size, height: size, fontSize: size * 0.34, background: `linear-gradient(145deg, hsl(${event.hue} 45% 32%), hsl(${event.hue} 50% 18%))` }}>{event.monogram}</span>;
 }
 
-export function Avatar({ speaker, size = 40 }: { speaker: Pick<Speaker, "initials" | "hue" | "name">; size?: number }) {
+export function Avatar({ speaker, size = 40 }: { speaker: Pick<Speaker, "initials" | "hue" | "name"> & { photo?: string }; size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (speaker.photo) return <img className="avatar photo" src={speaker.photo} alt="" title={speaker.name} width={size} height={size} style={{ width: size, height: size }} />;
   return <span className="avatar" title={speaker.name} style={{ width: size, height: size, fontSize: size * 0.36, background: `hsl(${speaker.hue} 30% 26%)`, color: `hsl(${speaker.hue} 60% 82%)` }}>{speaker.initials}</span>;
 }
 

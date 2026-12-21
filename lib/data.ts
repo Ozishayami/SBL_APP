@@ -23,6 +23,10 @@ export type Speaker = {
   bio: string;
   hue: number;
   linkedin?: string;
+  /** Headshot URL (event-only speakers). */
+  photo?: string;
+  /** Added by staff for one event only; not a member account. */
+  guest?: boolean;
 };
 
 /** A slide: sample slides are text; uploaded decks are page images (`image`). */
@@ -77,7 +81,12 @@ export type SblEvent = {
   sponsors?: Sponsor[];
   resources?: Resource[];
   announcements?: Announcement[];
+  /** Speakers and panellists who aren't members, added for this event only. */
+  guests?: Guest[];
 };
+
+/** An event-only speaker. `photo` is a stored image id (served at /api/slides/<photo>). */
+export type Guest = { id: string; name: string; title: string; organization: string; bio: string; linkedin?: string; photo?: string };
 
 export type Sponsor = { name: string; tier: string; url?: string };
 export type Resource = { title: string; url: string; kind?: string };

@@ -59,7 +59,7 @@ export default function EditSession() {
       {s?.delivery === "native" && <Link className="chip" href={`/organiser/sessions/${sid}/captions`}>Captions</Link>}
     </div>}
     {v && <form className="member-form" onSubmit={save}>
-      <SessionForm value={v} onChange={setV} days={ev.days} rooms={ev.rooms} />
+      <SessionForm value={v} onChange={setV} days={ev.days} rooms={ev.rooms} guests={ev.guests} consoleHref={`/organiser/programme/${ev.slug}?tab=speakers`} />
       {error && <p className="status-msg error" role="alert">{error}</p>}
       <div className="form-actions">
         <button className="btn primary" disabled={busy}>{busy ? "Saving…" : isNew ? "Create session" : "Save changes"}</button>

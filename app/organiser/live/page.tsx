@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDuration } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { api } from "@/components/interact";
 import { events, getSession, sessionsFor } from "@/lib/data";
@@ -10,7 +11,7 @@ type OnAir = { sessionId: string | null; since: number };
 type Rec = { id: string; sessionId: string | null; title: string | null; status: string; durationSec: number; createdMs: number; audioReady: boolean; transcriptStatus: "none" | "pending" | "ready" | "failed"; transcriptError: string | null; hidden: boolean };
 
 const nativeSessions = events.flatMap(e => sessionsFor(e.slug).filter(s => s.delivery === "native" && s.track !== "Break").map(s => ({ ...s, ev: e.shortTitle })));
-const fmtDur = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.round(s / 60)} min`;
+const fmtDur = fmtDuration;
 const TX_LABEL = { none: "No transcript yet", pending: "Transcribing…", ready: "Transcript ready", failed: "Transcript failed" };
 
 /** Organiser: set up the Mux live stream, mark which session is on air, manage recordings. */

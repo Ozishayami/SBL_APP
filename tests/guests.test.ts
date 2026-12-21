@@ -75,3 +75,10 @@ describe("banners and pictures", () => {
     expect((await members.getMember(m.member.id))!.profile.photo).toBeUndefined();
   });
 });
+
+describe("durations", () => {
+  it("never shows 60 minutes", async () => {
+    const { fmtDuration } = await import("@/lib/dates");
+    expect([fmtDuration(7173), fmtDuration(3600), fmtDuration(3900), fmtDuration(20), fmtDuration(2700)]).toEqual(["2 h", "1 h", "1 h 5 min", "1 min", "45 min"]);
+  });
+});

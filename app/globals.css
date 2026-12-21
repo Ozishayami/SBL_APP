@@ -101,7 +101,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .dock::before { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 70%, transparent)); z-index: -1; pointer-events: none; }
 
 .tabbar { height: var(--nav-h); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--glass); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); border-radius: 34px; padding: 6px; }
-.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; border-radius: 28px; transition: color .2s, background .2s; }
+.tab { --glide: cubic-bezier(.32, .72, 0, 1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; border-radius: 28px; transition: color .4s cubic-bezier(.32, .72, 0, 1); }
 .tab.active { color: var(--text); }
 
 /* ---------- Mini player ---------- */
@@ -1166,20 +1166,20 @@ a.sponsor { color: var(--text); }
 @media (max-width: 699px) { .ops-list .org-links { flex-basis: 100%; padding-left: 20px; } }
 
 /* ---------- Gliding selection (tab bar and segmented controls) ---------- */
-.tabbar, .seg { position: relative; isolation: isolate; }
+.tabbar, .seg { --glide: cubic-bezier(.32, .72, 0, 1); /* iOS-style: fast start, long gentle settle, no overshoot */ position: relative; isolation: isolate; }
 .tabbar > .tab, .seg > button { position: relative; z-index: 1; }
 .glider { position: absolute; z-index: 0; pointer-events: none; top: var(--pad); bottom: var(--pad); left: var(--pad);
   width: calc((100% - 2 * var(--pad)) / var(--n)); border-radius: var(--r);
   background: color-mix(in srgb, var(--text) var(--tint), transparent);
   transform: translateX(calc(max(var(--i, 0), 0) * 100%)); opacity: 1;
-  transition: transform .42s cubic-bezier(.34, 1.36, .64, 1), opacity .2s; }
+  transition: transform .55s var(--glide), opacity .3s var(--glide); }
 .tabbar > .glider { --pad: 6px; --n: 4; --r: 28px; --tint: 8%; }
 .seg > .glider { --pad: 3px; --n: 2; --r: 9px; --tint: 12%; }
 .tabbar.none > .glider { opacity: 0; }
-.tab svg { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
-.tab.active svg { transform: translateY(-1px) scale(1.08); }
-.tab:active svg, .seg button:active { transform: scale(.92); }
-.seg button { transition: color .25s, transform .15s; }
+.tab svg { transition: transform .5s var(--glide); }
+.tab.active svg { transform: translateY(-1px) scale(1.04); }
+.tab:active svg, .seg button:active { transform: scale(.95); transition-duration: .15s; }
+.seg button { transition: color .4s var(--glide), transform .3s var(--glide); }
 /* ---------- Event-only speakers ---------- */
 .avatar.photo { object-fit: cover; display: block; background: var(--surface); }
 .guest-form { margin-top: 12px; }

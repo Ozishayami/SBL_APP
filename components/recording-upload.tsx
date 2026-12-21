@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDuration } from "@/lib/dates";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/components/interact";
@@ -8,7 +9,7 @@ type Rec = { id: string; sessionId: string | null; title: string | null; status:
 type Phase = { kind: "idle" } | { kind: "uploading"; pct: number; name: string } | { kind: "processing"; name: string } | { kind: "error"; text: string };
 
 const MAX_BYTES = 4 * 1024 ** 3; // well under Mux's limit; a whole day of audio is far smaller
-const fmtDur = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`;
+const fmtDur = fmtDuration;
 const fmtSize = (b: number) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`;
 
 /** Where a recording is in the pipeline, in plain words. */

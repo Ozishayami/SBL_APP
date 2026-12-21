@@ -12,3 +12,11 @@ export function rangeLabel(isos: string[]): string {
   if (a.year !== b.year) return `${a.day} ${a.mon} ${a.year} – ${b.day} ${b.mon} ${b.year}`;
   return a.mon === b.mon ? `${a.day} – ${b.day} ${a.mon} ${a.year}` : `${a.day} ${a.mon} – ${b.day} ${b.mon} ${a.year}`;
 }
+
+/** "45 min", "1 h 5 min", "2 h": rounds to the minute first so 1:59:40 reads "2 h", not "1 h 60 min". */
+export function fmtDuration(sec: number): string {
+  const total = Math.max(1, Math.round(sec / 60));
+  if (total < 60) return `${total} min`;
+  const h = Math.floor(total / 60), m = total % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}

@@ -31,6 +31,10 @@ export const deepgramLiveUrl = () =>
     utterance_end_ms: "1500",
   })}`;
 
+/** Live URL for a browser streaming MediaRecorder output (WebM/Opus or MP4): container is auto-detected. */
+export const deepgramBrowserUrl = () =>
+  `wss://api.deepgram.com/v1/listen?${deepgramParams({ interim_results: "true", endpointing: "300", utterance_end_ms: "1500" })}`;
+
 type DgWord = { word: string; punctuated_word?: string; start: number; end: number; confidence?: number; speaker?: number };
 
 const mapWord = (w: DgWord, offset = 0): Word => ({

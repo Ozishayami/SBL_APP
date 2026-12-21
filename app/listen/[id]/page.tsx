@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { quizForSession } from "@/lib/interact/sample-quizzes";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor } from "@/lib/data";
+import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor, quizForSession } from "@/lib/data";
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { toParagraphs } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
@@ -13,6 +12,9 @@ const REPLAY = buildReplay(sampleSegments);
 import { usePlayer, resolveTrack } from "@/components/player";
 import { useTrackTranscript } from "@/components/transcript-source";
 import { useDisplay } from "@/components/display";
+import { SlideImage } from "@/components/slides";
+import { useProgramme } from "@/components/programme";
+import { useLiveCaptions } from "@/components/live-captions";
 import { Avatar, EventMark } from "@/components/ui";
 import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, SparkIcon, TranscriptIcon, UserIcon } from "@/components/icons";
 
@@ -37,9 +39,17 @@ export default function PlayerPage() {
   const track = p.track?.id === id ? p.track : resolveTrack(id);
   const live = track?.kind === "live";
   const source = useTrackTranscript(track);
-  const clock = source.sample ? p.position % SAMPLE_LOOP : p.position;
+  const captions = useLiveCaptions(live ? track?.session.id : undefined);
+  const realLive = live && captions.active; // real captions from the venue; otherwise sample text
+  const clock = realLive ? captions.end : source.sample ? p.position % SAMPLE_LOOP : p.position;
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
-  const labelled = useLabelledSegments(live ? stateAt(REPLAY, clock) : source.segments, labels);
+  const labelled = useLabelledSegments(realLive ? captions.segments : live ? stateAt(REPLAY, clock) : source.segments, labels);
+  const { refresh } = useProgramme();
+  useEffect(() => { // live: pick up slides as soon as organisers make them live
+    if (!live) return;
+    const t = setInterval(() => { if (!document.hidden) refresh(false); }, 15_000);
+    return () => clearInterval(t);
+  }, [live, refresh]);
   const { state: screen } = useDisplay(live && view === "slides" ? track?.session.id : undefined, 3000);
   const presenterSlide = screen?.slide;
   useEffect(() => { if (follow && presenterSlide !== undefined) setSlide(presenterSlide); }, [follow, presenterSlide]);
@@ -71,13 +81,16 @@ export default function PlayerPage() {
       <EventMark event={event} size={132} />
       {live && (p.offline ? <span className="art-live off">OFF AIR</span> : <span className="art-live"><i className="live-dot" />LIVE</span>)}
     </div> : <div className="slide-stage">
-      <div className="slide-card">
+      {slides[slide].image ? <div className="slide-card image">
+        <SlideImage slide={slides[slide]} />
+        <span className="slide-num">{slide + 1} / {slides.length}</span>
+      </div> : <div className="slide-card">
         <span className="slide-eyebrow">{track.session.title.toUpperCase()} · SAMPLE</span>
         <h3>{slides[slide].title}</h3>
         <p>{slides[slide].body}</p>
         <div className="slide-tags">{slides[slide].highlights.map(h => <span key={h}>{h}</span>)}</div>
         <span className="slide-num">{slide + 1} / {slides.length}</span>
-      </div>
+      </div>}
       <div className="slide-nav">
         <button onClick={() => go(Math.max(0, slide - 1))} disabled={slide === 0} aria-label="Previous slide"><ChevronLeft size={18} /></button>
         {live

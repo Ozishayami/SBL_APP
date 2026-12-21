@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession, speakers } from "@/lib/data";
+import { loadProgramme } from "@/lib/programme-store";
 import { isOrganiser } from "@/lib/admin";
 import { getLabels, labelsPersistent, saveLabels } from "@/lib/labels-store";
 import { parseLabels } from "@/lib/transcript/labels";
@@ -10,6 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** Public: current speaker labels for a session (attendee transcript screens poll this). */
 export async function GET(_req: Request, { params }: Ctx) {
+  await loadProgramme();
   const { id } = await params;
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });
   const labels = await getLabels(id);
@@ -18,6 +20,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 /** Organiser only: replace the session's labels. */
 export async function PUT(req: Request, { params }: Ctx) {
+  await loadProgramme();
   const { id } = await params;
   if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   if (!getSession(id)) return NextResponse.json({ error: "unknown session" }, { status: 404 });

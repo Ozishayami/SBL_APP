@@ -74,13 +74,15 @@ Not yet: live captions during the broadcast need the live worker (`scripts/live-
 All transcript code goes through a provider-independent model (`lib/transcript/model.ts`): words with timings and speaker index, grouped into segments, sent live as JSON Lines events (`insert` / `update` / `delete` / `end`). Deepgram is one adapter (`lib/transcript/deepgram.ts`); another provider only needs a new adapter.
 
 - **Recordings:** `POST /api/transcripts` with `{ "url": "https://…" }` and a signed-in organiser session (or `Authorization: Bearer <ADMIN_TOKEN>` for scripts) returns segments, paragraphs and WebVTT subtitles. Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
-- **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events. Sending those events to the app (via Appwrite) is still to do.
+- **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events (an offline tool).
+- **Live captions in the app:** an organiser opens **Organiser → session → Captions** on a laptop at the venue (sound-desk feed or a microphone near the speakers) and presses Start. The browser gets a 60-second Deepgram token from `/api/admin/captions/token`, streams the audio straight to Deepgram, and posts the results to `/api/sessions/{id}/captions` (stored in `live_captions`). Members' player and transcript screens poll every 1.5 s, so captions appear about 1–2 s after the words are spoken. It reconnects by itself if the connection drops; **Clear captions** removes a sound check.
+- **Key role:** browser tokens need a Deepgram key with the **Member** role or higher. A Default-role key gets 403 "Insufficient permissions" and the Captions page says so.
 - **Transcript screen:** reads the same model; live captions show draft words in italics until final; search; tap a word to seek; download `.vtt` subtitles.
 - **Tests:** `npm test` (includes a real Deepgram response as a fixture).
 
 Vercel env (server only): `DEEPGRAM_API_KEY`.
 
-Verified: pre-recorded transcription and the protected route against the real Deepgram API. **Not yet verified:** the live worker against Deepgram's streaming API (the development sandbox blocks WebSockets), speaker separation on real panel audio (Deepgram did not separate two synthetic test voices), and Mux's audio rendition. The transcript screen still shows sample text.
+Verified: pre-recorded transcription and the protected route against the real Deepgram API. **Not yet verified:** the live worker against Deepgram's streaming API (the development sandbox blocks WebSockets), speaker separation on real panel audio (Deepgram did not separate two synthetic test voices), and Mux's audio rendition. Live captions are not yet tested against Deepgram's streaming API: the current key is refused browser tokens (see Key role). Sessions without captions or a recording still show sample transcript text, labelled as a sample.
 
 ### Speaker names (organiser correction)
 
@@ -122,8 +124,13 @@ How it works and limits:
 - Phones poll the app every 1–3 s (no WebSockets needed). The server caches reads for under a second, so a full room costs roughly one database read per second per server instance.
 - Organiser actions need an organiser sign-in.
 - Stored in Appwrite (see **Database** below); in server memory when Appwrite isn't configured, which is fine locally but not on Vercel.
-- The quiz is a **sample** (`lib/interact/sample-quizzes.ts`, five Nigerian business-law questions; check facts before using). Organisers will write quizzes in the organiser dashboard.
+- **Writing quizzes:** Organiser → Quizzes → New quiz. Title, the session it belongs to, 1–50 questions with 2–4 answers each, the correct answer and a timer (10–60 s). Members listening to that session see a "Live quiz" card. Quizzes are stored in the `quizzes` table; phones only ever receive the title and question count until a question is shown, and the correct answer only after the reveal.
+- The **sample** quiz (`lib/interact/sample-quizzes.ts`) only appears while the sample programme is showing.
 - Logic: `lib/interact/qa.ts`, `lib/interact/quiz.ts` (tested in `tests/interact.test.ts`). APIs under `app/api/sessions/[id]/qa` and `app/api/quiz/[quizId]`.
+
+## Member onboarding
+
+After a member's first sign-in on a device, a short tour covers the programme, live audio, transcripts and captions, slides, bookmarks, Q&A and quizzes, plus a step for members listed as speakers. Swipe, use Next/Back or the arrow keys; Skip or Escape closes it. It's remembered per member on that device (localStorage `sbl_tour_v1:<member id>`), and Profile → App tour (`/welcome`) replays it. It never appears on sign-in, open Q&A, the venue screen or quiz screens. Code: `components/onboarding.tsx`.
 
 ## Sign-in and access
 
@@ -143,7 +150,7 @@ Vercel env (server only): `SESSION_SECRET` (long random value). Without it, a ke
 
 Appwrite Cloud project **NBA SBL App** (Frankfurt), database `sbl`. Full schema: `docs/appwrite-schema.md`.
 
-- Only the app's server talks to Appwrite, with an API key limited to `rows.read` + `rows.write`. Tables have no public permissions, so phones can't read the database directly (this keeps quiz answers secret until the reveal and device ids private).
+- Only the app's server talks to Appwrite, with an API key limited to `rows.read`, `rows.write`, `files.read` and `files.write` (slide images). Tables have no public permissions, so phones can't read the database directly (this keeps quiz answers secret until the reveal and device ids private).
 - Votes, quiz players and answers are one row each with a deterministic id, so two phones writing at the same moment can't overwrite each other, and a second vote or answer is rejected by the database. Quiz scores are computed from the answers, never stored as totals.
 - Tested against the live project: full Q&A and two-player quiz in the browser, data kept across a server restart, and simultaneous duplicate answers or votes from one phone rejected (one accepted, the rest refused).
 - Server env vars: `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, optional `APPWRITE_ENDPOINT` (default Frankfurt) and `APPWRITE_DATABASE_ID` (default `sbl`).

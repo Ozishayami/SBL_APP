@@ -6,7 +6,8 @@ import { api } from "@/components/interact";
 import { useMe } from "@/components/auth";
 import { ChevronLeft } from "@/components/icons";
 
-type Member = { id: string; username: string; name: string; role: "member" | "organiser"; active: boolean; createdAt: number };
+type Profile = { title?: string; organization?: string; bio?: string };
+type Member = { id: string; username: string; name: string; role: "member" | "organiser"; active: boolean; createdAt: number; profile?: Profile };
 type Shown = { name: string; username: string; password: string; isNew: boolean };
 
 /**
@@ -21,6 +22,7 @@ export default function MembersPage() {
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({ name: "", username: "", role: "member" as Member["role"], password: "" });
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null); // member id whose speaker profile is open
 
   const load = async () => {
     const r = await api<{ members: Member[] }>("/api/admin/members");
@@ -112,6 +114,7 @@ export default function MembersPage() {
           <span className="row-text">{m.username}{me?.username === m.username ? " · you" : ""}</span>
         </span>
         <span className="member-actions">
+          <button className={`chip${editing === m.id ? " on" : ""}`} onClick={() => setEditing(editing === m.id ? null : m.id)}>Speaker profile</button>
           <button className="chip" onClick={() => patch(m, { resetPassword: true }, `Reset ${m.name}'s password? They'll be signed out.`)}>Reset password</button>
           <button className="chip" onClick={() => patch(m, { role: m.role === "organiser" ? "member" : "organiser" })}>{m.role === "organiser" ? "Make member" : "Make organiser"}</button>
           {me?.username !== m.username && <>
@@ -119,8 +122,24 @@ export default function MembersPage() {
             <button className="chip danger" onClick={() => remove(m)}>Delete</button>
           </>}
         </span>
+        {editing === m.id && <ProfileForm member={m} onSave={async profile => { await patch(m, { profile }); setEditing(null); }} />}
       </li>)}</ul>
       {members && !filtered.length && <p className="empty">No members match.</p>}
     </section>
   </main>;
+}
+
+/** Shown in the programme when this member speaks at a session. */
+function ProfileForm({ member, onSave }: { member: Member; onSave: (p: Profile) => Promise<void> }) {
+  const [p, setP] = useState<Profile>(member.profile ?? {});
+  const [busy, setBusy] = useState(false);
+  return <form className="member-form profile-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSave(p); setBusy(false); }}>
+    <strong>Speaker profile</strong>
+    <div className="row2">
+      <label className="field"><span>Title</span><input value={p.title ?? ""} onChange={e => setP({ ...p, title: e.target.value })} placeholder="e.g. Partner" /></label>
+      <label className="field"><span>Organisation</span><input value={p.organization ?? ""} onChange={e => setP({ ...p, organization: e.target.value })} placeholder="e.g. Firm name" /></label>
+    </div>
+    <label className="field"><span>Short bio</span><textarea rows={4} value={p.bio ?? ""} onChange={e => setP({ ...p, bio: e.target.value })} /></label>
+    <button className="btn primary" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
+  </form>;
 }

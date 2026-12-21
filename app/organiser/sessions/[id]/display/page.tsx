@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { getSession } from "@/lib/data";
-import { quizForSession } from "@/lib/interact/sample-quizzes";
+import { getSession, quizForSession } from "@/lib/data";
 import { MODE_LABELS, useDisplay, type DisplayMode } from "@/components/display";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 

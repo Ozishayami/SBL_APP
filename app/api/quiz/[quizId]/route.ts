@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { playerView } from "@/lib/interact/quiz";
-import { getQuiz } from "@/lib/interact/sample-quizzes";
+import { loadProgramme } from "@/lib/programme-store";
+import { getQuizFull } from "@/lib/quiz-store";
 import { deviceId, readGame } from "@/lib/interact/store";
 import { safe } from "@/lib/interact/http";
 
@@ -10,7 +11,8 @@ type Ctx = { params: Promise<{ quizId: string }> };
 /** Player state for this device (the correct answer only after the reveal). */
 export const GET = safe(async (req: Request, { params }: Ctx) => {
   const { quizId } = await params;
-  const quiz = getQuiz(quizId);
+  await loadProgramme();
+  const quiz = await getQuizFull(quizId);
   if (!quiz) return NextResponse.json({ error: "unknown quiz" }, { status: 404 });
   const dev = deviceId(req);
   if (!dev) return NextResponse.json({ error: "missing device id" }, { status: 400 });

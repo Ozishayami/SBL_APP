@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getEvent, getSession, speakersFor } from "@/lib/data";
-import { quizForSession } from "@/lib/interact/sample-quizzes";
+import { getEvent, getSession, speakersFor, quizForSession } from "@/lib/data";
 import { sortQuestions, type PublicQuestion } from "@/lib/interact/qa";
 import { usePoll } from "@/components/interact";
 import { MODE_LABELS, useDisplay, type DisplayMode } from "@/components/display";
 import { BrandLogo } from "@/components/auth";
 import { Qr } from "@/components/qr";
+import { SlideImage } from "@/components/slides";
+import { useProgramme } from "@/components/programme";
 
 /**
  * Venue screen (projector / TV) for one session: slides, live Q&A with a QR code,
@@ -19,6 +20,7 @@ import { Qr } from "@/components/qr";
  */
 export default function DisplayPage() {
   const { id } = useParams<{ id: string }>();
+  const { refresh } = useProgramme();
   const session = getSession(id);
   const event = session ? getEvent(session.eventSlug) : undefined;
   const quiz = session ? quizForSession(session.id) : undefined;
@@ -31,6 +33,7 @@ export default function DisplayPage() {
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => { const t = setInterval(() => refresh(false), 10_000); return () => clearInterval(t); }, [refresh]);
 
   // Control bar shows on mouse move / tap, hides after 3 s.
   useEffect(() => {
@@ -65,7 +68,8 @@ export default function DisplayPage() {
   const qaUrl = `${origin}/sessions/${session.id}/qa`;
 
   return <main className={`display mode-${mode}${controls ? "" : " hide-cursor"}`}>
-    {mode === "slides" && (slides.length ? <section className="d-slide">
+    {mode === "slides" && slides[slide]?.image && <section className="d-slide-img"><SlideImage slide={slides[slide]} /></section>}
+    {mode === "slides" && !slides[slide]?.image && (slides.length ? <section className="d-slide">
       <span className="d-eyebrow">{session.title}</span>
       <h1>{slides[slide].title}</h1>
       <p>{slides[slide].body}</p>
@@ -81,7 +85,7 @@ export default function DisplayPage() {
 
     {mode === "blank" && <Holding title={session.title} sub={`${event.title} · ${session.start}–${session.end} · ${session.room}`} people={speakersFor(session).map(s => s.name).join(" · ")} />}
 
-    {mode !== "quiz" && <footer className="d-foot">
+    {mode !== "quiz" && !(mode === "slides" && slides[slide]?.image) && <footer className="d-foot">
       <BrandLogo height={34} />
       <span className="d-foot-text">Ask questions on your phone: <strong>{qaUrl.replace(/^https?:\/\//, "")}</strong></span>
       {mode !== "qa" && origin && <Qr value={qaUrl} size={86} label="QR code: session Q&A" />}

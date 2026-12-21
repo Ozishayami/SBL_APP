@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { getEvent, sessionsFor, speakersFor, speakers as allSpeakers, type Session } from "@/lib/data";
-import { quizForSession } from "@/lib/interact/sample-quizzes";
+import { getEvent, sessionsFor, speakersFor, speakers as allSpeakers, type Session, quizForSession } from "@/lib/data";
 import { usePlayer } from "@/components/player";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";

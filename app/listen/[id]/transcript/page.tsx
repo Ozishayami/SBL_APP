@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP } from "@/lib/data";
+import { useLiveCaptions } from "@/components/live-captions";
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { search, toParagraphs, toWebVTT } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
@@ -43,10 +44,13 @@ export default function TranscriptPage() {
   const live = track?.kind === "live";
   const source = useTrackTranscript(track);
   // Sample text loops every SAMPLE_LOOP seconds; real recordings use the real clock.
+  // Live: real captions from the venue once they arrive, sample text before that.
+  const captions = useLiveCaptions(live ? track?.session.id : undefined);
+  const realLive = live && captions.active;
   const loop = source.sample ? Math.floor(p.position / SAMPLE_LOOP) * SAMPLE_LOOP : 0;
-  const clock = p.position - loop;
+  const clock = realLive ? captions.end : p.position - loop;
 
-  const raw = useMemo(() => live ? stateAt(REPLAY, clock) : source.segments, [live, clock, source.segments]);
+  const raw = useMemo(() => realLive ? captions.segments : live ? stateAt(REPLAY, clock) : source.segments, [realLive, captions.segments, live, clock, source.segments]);
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
   const labelled = useLabelledSegments(raw, labels);
   const segments = labelled.segments;
@@ -202,6 +206,6 @@ export default function TranscriptPage() {
       <div className="tx-dock-text"><strong>{fmtTime(p.position)}</strong><small>{live ? "Live captions" : `of ${fmtTime(track.duration)}`}</small></div>
       <button className="round-btn ghost" aria-label="Download subtitles (WebVTT)" title="Download subtitles (.vtt)" onClick={exportVtt} disabled={live}><ShareIcon size={20} /></button>
     </footer>
-    {(live || source.sample) && <p className="sample-note">Sample transcript. Real live captions appear once the live Deepgram worker is connected to a broadcast.</p>}
+    {((live && !realLive) || (!live && source.sample)) && <p className="sample-note">Sample transcript. Live captions appear here when organisers start captions at the venue.</p>}
   </main>;
 }

@@ -1,10 +1,11 @@
+import "server-only";
 import type { Quiz } from "./quiz";
 
 /**
- * SAMPLE quiz for design and testing. Organisers will write their own quizzes in
- * the organiser dashboard (WP16). Check facts before using any of these live.
+ * SAMPLE quiz for design and testing. Shown only with the sample programme; organisers
+ * write real quizzes in Organiser → Quizzes. Check facts before using any of these live.
  */
-export const quizzes: Quiz[] = [
+export const SAMPLE_QUIZZES: Quiz[] = [
   {
     id: "warmup",
     sessionId: "innovation",
@@ -19,5 +20,4 @@ export const quizzes: Quiz[] = [
   },
 ];
 
-export const getQuiz = (id: string) => quizzes.find(q => q.id === id);
-export const quizForSession = (sessionId: string) => quizzes.find(q => q.sessionId === sessionId);
+export const getSampleQuiz = (id: string) => SAMPLE_QUIZZES.find(q => q.id === id);

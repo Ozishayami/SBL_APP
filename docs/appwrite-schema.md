@@ -1,12 +1,17 @@
 # Appwrite schema
 
 Project **NBA SBL App** (Appwrite Cloud, region `fra`), database id `sbl`.
-Every table: no table permissions, row security off. Only the server API key (`rows.read`, `rows.write`) can read or write.
+Every table: no table permissions, row security off. Only the server API key (`rows.read`, `rows.write`, `files.read`, `files.write`) can read or write.
 Timestamps ending `_ms` are Unix milliseconds (`bigint`).
 
 | Table | Row id | Columns | Indexes |
 | --- | --- | --- | --- |
-| `members` | `h` + sha256("member", username)[0:32] | `username` varchar 40 (lowercase), `name` varchar 120, `role` varchar 16 (member/organiser), `password_hash` varchar 255 (scrypt), `active` bool, `created_at` bigint ms, `session_version` int (bumped to sign a member out everywhere) | **unique** `username` |
+| `members` | `h` + sha256("member", username)[0:32] | `username` varchar 40 (lowercase), `name` varchar 120, `role` varchar 16 (member/organiser), `password_hash` varchar 255 (scrypt), `active` bool, `created_at` bigint ms, `session_version` int (bumped to sign a member out everywhere), `profile` longtext (JSON `{title, organization, bio}`, shown when the member speaks) | **unique** `username` |
+| `events` | event slug | `data` longtext (JSON of the event), `sort` bigint | |
+| `sessions` | `<slug>-<4 hex>` | `event_slug` varchar 64, `data` longtext (JSON of the session: times, room, status, `speakerIds` = member ids, `speakerRoles`), `sort` bigint | key `event_slug` |
+| `slide_decks` | session id | `name` varchar 200, `pages` longtext (JSON `[{f, w, h}]`, f = file id in bucket `slides`), `live` bool (organiser go-live), `uploaded_by` varchar 64, `updated_ms` | |
+| `live_captions` | `h` + sha256("cap", session, segment)[0:32] | `session_id` varchar 64, `data` longtext (JSON segment: words with timings, speaker, final flag), `updated_ms` bigint, `deleted` bool | key `session_id, updated_ms` |
+| `quizzes` | `q` + 10 hex | `session_id` varchar 64, `data` longtext (JSON `{title, questions: [{text, options, correct, seconds}]}`; never sent to phones), `updated_ms` | |
 | `app_settings` | setting key (`mux`, `on_air`, `display_<session id>`) | `value` longtext (JSON), `updated_ms` | |
 | `recordings` | `h` + sha256("mux-asset", asset id)[0:32] | `asset_id` varchar 80, `session_id` varchar 64 (null = not linked), `title` varchar 200, `playback_id` varchar 80, `status` varchar 16, `duration` double, `created_ms`, `audio_ready` bool, `transcript_status` varchar 16 (none/pending/ready/failed), `transcript_error` varchar 300, `hidden` bool | **unique** `asset_id` |
 | `recording_transcripts` | recording row id | `segments` longtext (packed JSON, see `packSegments`), `updated_ms` | |
@@ -20,4 +25,6 @@ Timestamps ending `_ms` are Unix milliseconds (`bigint`).
 
 Deterministic row ids make "one vote per device", "one player per device" and "one answer per question" database guarantees: a second write fails with 409.
 
-To recreate in another Appwrite project, create the tables above (console or CLI), then an API key with `rows.read` and `rows.write`.
+To recreate in another Appwrite project, create the tables above (console or CLI), the private storage bucket `slides` (no permissions; webp/jpg/jpeg/png, 8 MB max), then an API key with `rows.read`, `rows.write`, `files.read` and `files.write`.
+
+Until the `events` table has a row, members see the sample programme.

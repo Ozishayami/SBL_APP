@@ -8,11 +8,14 @@
     "start": "next start",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "transcribe:live": "tsx scripts/live-transcribe.mts"
+    "transcribe:live": "tsx scripts/live-transcribe.mts",
+    "predev": "node scripts/copy-pdfjs.mjs",
+    "prebuild": "node scripts/copy-pdfjs.mjs"
   },
   "dependencies": {
     "hls.js": "^1.7.5",
     "next": "15.5.9",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "19.1.1",
     "react-dom": "19.1.1",

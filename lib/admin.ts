@@ -18,3 +18,10 @@ export async function isOrganiser(req: Request): Promise<boolean> {
   const a = Buffer.from(token), b = Buffer.from(given);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/** Organisers, or a member listed as a speaker on this session. */
+export async function canPresent(req: Request, speakerIds: string[]): Promise<boolean> {
+  if (await isOrganiser(req)) return true;
+  const s = await sessionFrom(req);
+  return Boolean(s && speakerIds.includes(s.uid));
+}

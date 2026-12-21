@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   // No tab bar on full-screen views, sign-in, and session Q&A (open to people who aren't signed in).
   const immersive = path.startsWith("/listen") || path.startsWith("/organiser") || path.startsWith("/display") || path.startsWith("/play")
-    || path === "/signin" || path === "/welcome" || /^\/sessions\/[^/]+\/qa$/.test(path);
+    || path === "/signin" || path === "/welcome" || path === "/onboarding" || /^\/sessions\/[^/]+\/qa$/.test(path);
   const { track } = usePlayer();
   const wide = path.startsWith("/organiser/quiz/") || path.startsWith("/display/"); // projector screen
   return <div className={`shell ${track && !immersive ? "has-mini" : ""}${wide ? " wide" : ""}`}>

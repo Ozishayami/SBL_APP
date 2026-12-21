@@ -1,23 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { sessions } from "@/lib/data";
 import { BrandLogo, useMe, type Me } from "./auth";
 import { OPTION_CLASS, OPTION_SHAPES } from "./interact";
 import { useProgramme } from "./programme";
 import { ChevronLeft, PlayIcon, QuestionIcon, SearchIcon, SlidesIcon, SparkIcon, TranscriptIcon, HeadphonesIcon, CalendarIcon } from "./icons";
 
-/* Member onboarding: a short tour of what the app does, shown once per member on
-   each device after the first sign-in, and again from Profile → App tour (/welcome). */
+/* Member onboarding: after the first sign-in a member sets up their profile
+   (/onboarding), then can take a short tour of the app (/welcome, also from Profile). */
 
-const KEY = "sbl_tour_v1";
-const doneKey = (id: string) => `${KEY}:${id}`;
-export const tourDone = (id: string) => { try { return localStorage.getItem(doneKey(id)) === "1"; } catch { return true; } };
-export const markTourDone = (id: string) => { try { localStorage.setItem(doneKey(id), "1"); } catch { /* private mode */ } };
-
-// Screens where the tour never pops up: sign-in, open Q&A, projector, quiz play/host, the tour itself.
-const NO_TOUR = /^\/(signin|display|play|welcome)(\/|$)|^\/sessions\/[^/]+\/qa$|^\/organiser\/quiz\//;
+// Never redirected to onboarding: sign-in, onboarding and tour, open Q&A, projector, quiz play, organiser dashboard.
+const NO_GATE = /^\/(signin|onboarding|welcome|display|play|organiser)(\/|$)|^\/sessions\/[^/]+\/qa$/;
 
 type Step = { id: string; eyebrow: string; title: string; body: string; art: React.ReactNode };
 
@@ -34,7 +29,7 @@ function steps(me: Me, speaking: boolean): Step[] {
     { id: "quiz", eyebrow: "Live quizzes", title: "Play along", body: "When a quiz runs, a Live quiz card appears in the player. Answer on your phone: right answers score more the faster you are. The leaderboard shows on the venue screen.", art: <QuizArt /> },
   ];
   if (speaking) list.push({ id: "speaker", eyebrow: "For speakers", title: "Present from your phone", body: "You're listed as a speaker. Open Profile → My sessions as speaker to upload your slides as a PDF and move through them from your phone. Organisers decide when they go live to the room.", art: <SpeakerArt /> });
-  list.push({ id: "done", eyebrow: "All set", title: "You're ready", body: "You can replay this tour any time from Profile → App tour.", art: <DoneArt /> });
+  list.push({ id: "done", eyebrow: "All set", title: "You're ready", body: "You can replay this tour any time from Profile → App tour, and update your details from Profile → Edit profile.", art: <DoneArt /> });
   return list;
 }
 
@@ -47,7 +42,7 @@ export function Tour({ me, onDone, overlay = false }: { me: Me; onDone: () => vo
   const last = i === list.length - 1;
   const step = list[i]!;
   const go = useCallback((n: number) => setI(Math.max(0, Math.min(list.length - 1, n))), [list.length]);
-  const finish = useCallback(() => { markTourDone(me.id); onDone(); }, [me.id, onDone]);
+  const finish = onDone;
   const titleRef = useRef<HTMLHeadingElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
 
@@ -56,7 +51,7 @@ export function Tour({ me, onDone, overlay = false }: { me: Me; onDone: () => vo
     const key = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") go(i + 1);
       else if (e.key === "ArrowLeft") go(i - 1);
-      else if (e.key === "Escape" && overlay) finish();
+      else if (e.key === "Escape") finish();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -87,22 +82,16 @@ export function Tour({ me, onDone, overlay = false }: { me: Me; onDone: () => vo
   </div>;
 }
 
-/** Shows the tour once after a member first signs in on this device. */
+/** Sends a signed-in member who hasn't set up their profile to /onboarding first. */
 export function Onboarding({ signedIn }: { signedIn: boolean }) {
   const path = usePathname();
+  const router = useRouter();
   const me = useMe();
-  const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (signedIn && me && !NO_TOUR.test(path) && !tourDone(me.id)) setOpen(true);
-  }, [signedIn, me, path]);
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
-  }, [open]);
-  if (!open || !me) return null;
-  return <Tour me={me} overlay onDone={() => setOpen(false)} />;
+    if (!signedIn || !me || me.onboarded || NO_GATE.test(path)) return;
+    router.replace(`/onboarding?next=${encodeURIComponent(path + window.location.search)}`);
+  }, [signedIn, me, path, router]);
+  return null;
 }
 
 /* ---------- Illustrations: small pieces of the real UI ---------- */

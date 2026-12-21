@@ -85,8 +85,8 @@ export default function LivePage() {
 
     {note && <p className={note.error ? "status-msg error" : "status-msg"} role="status">{note.text}</p>}
 
-    {stream?.liveStreamId && <section className="section">
-      <div className="section-head"><h2>Recordings</h2><p>Made by Mux after each broadcast. Members see a recording once it&apos;s linked to a session.</p></div>
+    {stream?.muxConfigured && <section className="section">
+      <div className="section-head"><h2>Recordings</h2><p>From each broadcast, and files uploaded on a session page. Members see a recording once it&apos;s linked to a session.</p></div>
       <button className="btn small" disabled={busy === "sync"} onClick={async () => { const d = await post("/api/admin/recordings", { action: "sync" }, "sync"); if (d) setNote({ text: `Checked Mux: ${d.found} recording(s).` }); }}>{busy === "sync" ? "Checking…" : "Check Mux for recordings"}</button>
       {recs && !recs.length && <p className="empty">No recordings yet.</p>}
       <ul className="list">{(recs ?? []).map(r => <li key={r.id} className="member-row">

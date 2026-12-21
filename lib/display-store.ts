@@ -6,9 +6,9 @@ import { appwriteEnabled, getRow, upsertRow, type Row } from "@/lib/appwrite";
  * the projector page and by members' phones (slides follow the presenter).
  * Stored in app_settings row "display_<sessionId>".
  */
-export type DisplayMode = "slides" | "qa" | "quiz" | "blank";
+export type DisplayMode = "slides" | "qa" | "quiz" | "poll" | "blank";
 export type DisplayState = { mode: DisplayMode; slide: number; updatedMs: number };
-export const MODES: DisplayMode[] = ["slides", "qa", "quiz", "blank"];
+export const MODES: DisplayMode[] = ["slides", "qa", "quiz", "poll", "blank"];
 
 const DEFAULT: DisplayState = { mode: "slides", slide: 0, updatedMs: 0 };
 const mem = new Map<string, DisplayState>();

@@ -7,6 +7,7 @@ import { getEvent, getSession, isSampleProgramme } from "@/lib/data";
 import { api } from "@/components/interact";
 import { useProgramme } from "@/components/programme";
 import { ChevronLeft } from "@/components/icons";
+import { RecordingUpload } from "@/components/recording-upload";
 import { blankSession, SessionForm, type SessionInput } from "../../../forms";
 
 /** Create (sid = "new") or edit a session. */
@@ -52,6 +53,8 @@ export default function EditSession() {
       <Link className="chip" href={`/present/${sid}`}>Slides</Link>
       <Link className="chip" href={`/organiser/sessions/${sid}/qa`}>Q&amp;A</Link>
       <Link className="chip" href={`/organiser/sessions/${sid}/display`}>Screen</Link>
+      <a className="chip" href="#recording">Recording</a>
+      <Link className="chip" href={`/organiser/sessions/${sid}/polls`}>Polls</Link>
       <Link className="chip" href={`/organiser/sessions/${sid}/speakers`}>Speaker names</Link>
       {s?.delivery === "native" && <Link className="chip" href={`/organiser/sessions/${sid}/captions`}>Captions</Link>}
     </div>}
@@ -64,5 +67,6 @@ export default function EditSession() {
         {!isNew && <button type="button" className="btn danger" onClick={remove}>Delete session</button>}
       </div>
     </form>}
+    {!isNew && s?.delivery === "native" && <RecordingUpload sessionId={sid} />}
   </main>;
 }

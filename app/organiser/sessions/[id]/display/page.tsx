@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getSession, quizForSession } from "@/lib/data";
-import { MODE_LABELS, useDisplay, type DisplayMode } from "@/components/display";
+import { MODE_LABELS, MODE_ORDER, useDisplay } from "@/components/display";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 
 /** Phone remote for the venue screen: switch what the projector shows and move slides. */
@@ -27,7 +27,7 @@ export default function ScreenRemote() {
 
     <div className="section-head"><h2>Showing</h2></div>
     <div className="remote-modes">
-      {(["slides", "qa", "quiz", "blank"] as DisplayMode[]).map(m =>
+      {MODE_ORDER.map(m =>
         <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} disabled={!state || (m === "quiz" && !quiz)} onClick={() => set({ mode: m })}>
           {MODE_LABELS[m]}{m === "quiz" && !quiz ? " (none)" : ""}
         </button>)}
@@ -43,5 +43,6 @@ export default function ScreenRemote() {
       <p className="muted small">Members listening live see the same slide on their phones unless they choose to browse on their own.</p>
     </> : <p className="empty">This session has no slides yet.</p>}
     {quiz && mode === "quiz" && <Link className="btn block" href={`/organiser/quiz/${quiz.id}`}>Run the quiz (start, next question)</Link>}
+    {mode === "poll" && <Link className="btn block" href={`/organiser/sessions/${session.id}/polls`}>Open, close and write polls</Link>}
   </main>;
 }

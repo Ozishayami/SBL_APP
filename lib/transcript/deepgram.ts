@@ -54,7 +54,9 @@ export function fromPrerecorded(json: unknown, idPrefix = "s"): Segment[] {
 
 /** Transcribe a hosted audio file (e.g. a Mux recording's audio URL). Server only. */
 export async function transcribeUrl(url: string, apiKey: string): Promise<Segment[]> {
-  const res = await fetch(`https://api.deepgram.com/v1/listen?${deepgramParams()}`, {
+  // DEEPGRAM_API_BASE exists only for automated tests against a stand-in server.
+  const base = process.env.DEEPGRAM_API_BASE || "https://api.deepgram.com";
+  const res = await fetch(`${base}/v1/listen?${deepgramParams()}`, {
     method: "POST",
     headers: { Authorization: `Token ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ url }),

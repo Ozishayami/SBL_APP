@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/components/interact";
 import { useMe } from "@/components/auth";
-import { ChevronLeft } from "@/components/icons";
 
 type Profile = { title?: string; organization?: string; bio?: string; email?: string; phone?: string; completedMs?: number };
 type Member = { id: string; username: string; name: string; role: "member" | "organiser"; active: boolean; createdAt: number; profile?: Profile };
@@ -23,6 +21,7 @@ export default function MembersPage() {
   const [form, setForm] = useState({ name: "", username: "", role: "member" as Member["role"], password: "" });
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null); // member id whose speaker profile is open
+  const [tab, setTab] = useState<Member["role"]>("member");
 
   const load = async () => {
     const r = await api<{ members: Member[] }>("/api/admin/members");
@@ -32,8 +31,9 @@ export default function MembersPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (members ?? []).filter(m => !q || m.name.toLowerCase().includes(q) || m.username.includes(q));
-  }, [members, query]);
+    return (members ?? []).filter(m => m.role === tab && (!q || m.name.toLowerCase().includes(q) || m.username.includes(q)));
+  }, [members, query, tab]);
+  const count = (r: Member["role"]) => (members ?? []).filter(m => m.role === r).length;
 
   const suggestUsername = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 40);
 
@@ -44,7 +44,8 @@ export default function MembersPage() {
     setBusy(false);
     if (!r.ok) { setError(r.data.error ?? "Could not add member."); return; }
     setShown({ name: r.data.member.name, username: r.data.member.username, password: r.data.password, isNew: true });
-    setForm({ name: "", username: "", role: "member", password: "" });
+    setTab(form.role);
+    setForm({ name: "", username: "", role: form.role, password: "" });
     load();
   };
 
@@ -66,14 +67,11 @@ export default function MembersPage() {
   };
 
   return <main className="page organiser">
-    <header className="page-top compact">
-      <Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link>
-    </header>
-    <h1 className="title-lg">Members</h1>
-    <p className="lede">Registered SBL members who can sign in. Organisers can also manage Q&amp;A, speakers, quizzes and this list.</p>
+    <div className="ops-head"><div><h1>Accounts</h1></div></div>
+    <p className="lede"><strong>Members</strong> are SBL lawyers who use the app. <strong>Staff</strong> operate this control room: they set up events, upload recordings and run sessions. Staff are not attendees and can&apos;t be added as speakers.</p>
 
     <form className="member-form" onSubmit={create}>
-      <strong>Add a member</strong>
+      <strong>Add an account</strong>
       <label className="field"><span>Full name</span>
         <input value={form.name} onChange={e => { const name = e.target.value; setForm(f => ({ ...f, name, username: f.username && f.username !== suggestUsername(f.name) ? f.username : suggestUsername(name) })); }} required />
       </label>
@@ -81,44 +79,47 @@ export default function MembersPage() {
         <label className="field"><span>Username</span>
           <input value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value.toLowerCase() }))} autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
         </label>
-        <label className="field"><span>Role</span>
+        <label className="field"><span>Type</span>
           <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value as Member["role"] }))}>
             <option value="member">Member</option>
-            <option value="organiser">Organiser</option>
+            <option value="organiser">Staff (control room)</option>
           </select>
         </label>
       </div>
       <label className="field"><span>Password (leave empty to generate)</span>
         <input value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} autoComplete="new-password" placeholder="At least 8 characters" />
       </label>
-      <button className="btn primary" disabled={busy}>{busy ? "Adding…" : "Add member"}</button>
+      <button className="btn primary" disabled={busy}>{busy ? "Adding…" : form.role === "organiser" ? "Add staff account" : "Add member"}</button>
     </form>
 
     {shown && <div className="cred-card" role="status">
       <p>{shown.isNew ? "Account created" : "Password reset"} for <strong>{shown.name}</strong></p>
       <p>Username: <code>{shown.username}</code></p>
       <p>Password: <code>{shown.password}</code></p>
-      <small>Share this with the member privately. It won&apos;t be shown again.</small>
+      <small>Share this privately. It won&apos;t be shown again.</small>
     </div>}
     {error && <p className="status-msg error" role="alert">{error}</p>}
 
     <section className="section">
-      <div className="section-head"><h2>{members ? `${members.length} account${members.length === 1 ? "" : "s"}` : "Accounts"}</h2></div>
+      <div className="console-tabs acct-tabs" role="tablist" aria-label="Account type">
+        <button role="tab" aria-selected={tab === "member"} className={tab === "member" ? "on" : ""} onClick={() => setTab("member")}>Members <small>{count("member")}</small></button>
+        <button role="tab" aria-selected={tab === "organiser"} className={tab === "organiser" ? "on" : ""} onClick={() => setTab("organiser")}>Staff <small>{count("organiser")}</small></button>
+      </div>
       <label className="search"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name or username" aria-label="Search members" /></label>
       {!members && !error && <p className="empty">Loading…</p>}
       <ul className="list">{filtered.map(m => <li key={m.id} className="member-row">
         <span className="row-body">
           <strong>{m.name}</strong>
-          {m.role === "organiser" && <span className="role-tag">Organiser</span>}
+
           {!m.active && <span className="role-tag off">Suspended</span>}
-          <span className="row-text">{m.username}{me?.username === m.username ? " · you" : ""}{m.profile?.completedMs ? "" : " · profile not set up"}</span>
-          {(m.profile?.title || m.profile?.organization) && <span className="row-text">{[m.profile.title, m.profile.organization].filter(Boolean).join(" · ")}</span>}
-          {(m.profile?.email || m.profile?.phone) && <span className="row-text">{[m.profile.email, m.profile.phone].filter(Boolean).join(" · ")}</span>}
+          <span className="row-text">{m.username}{me?.username === m.username ? " · you" : ""}{m.role === "member" && !m.profile?.completedMs ? " · profile not set up" : ""}</span>
+          {m.role === "member" && (m.profile?.title || m.profile?.organization) && <span className="row-text">{[m.profile.title, m.profile.organization].filter(Boolean).join(" · ")}</span>}
+          {m.role === "member" && (m.profile?.email || m.profile?.phone) && <span className="row-text">{[m.profile.email, m.profile.phone].filter(Boolean).join(" · ")}</span>}
         </span>
         <span className="member-actions">
-          <button className={`chip${editing === m.id ? " on" : ""}`} onClick={() => setEditing(editing === m.id ? null : m.id)}>Speaker profile</button>
+          {m.role === "member" && <button className={`chip${editing === m.id ? " on" : ""}`} onClick={() => setEditing(editing === m.id ? null : m.id)}>Speaker profile</button>}
           <button className="chip" onClick={() => patch(m, { resetPassword: true }, `Reset ${m.name}'s password? They'll be signed out.`)}>Reset password</button>
-          <button className="chip" onClick={() => patch(m, { role: m.role === "organiser" ? "member" : "organiser" })}>{m.role === "organiser" ? "Make member" : "Make organiser"}</button>
+          {me?.username !== m.username && <button className="chip" onClick={() => patch(m, { role: m.role === "organiser" ? "member" : "organiser" }, m.role === "organiser" ? `Turn ${m.name} into a member? They lose control-room access.` : `Give ${m.name} control-room access? Staff accounts can't be speakers.`)}>{m.role === "organiser" ? "Make member" : "Make staff"}</button>}
           {me?.username !== m.username && <>
             <button className="chip" onClick={() => patch(m, { active: !m.active }, m.active ? `Suspend ${m.name}? They'll be signed out.` : undefined)}>{m.active ? "Suspend" : "Restore"}</button>
             <button className="chip danger" onClick={() => remove(m)}>Delete</button>
@@ -126,7 +127,7 @@ export default function MembersPage() {
         </span>
         {editing === m.id && <ProfileForm member={m} onSave={async profile => { await patch(m, { profile }); setEditing(null); }} />}
       </li>)}</ul>
-      {members && !filtered.length && <p className="empty">No members match.</p>}
+      {members && !filtered.length && <p className="empty">{query ? "No accounts match." : tab === "organiser" ? "No staff accounts." : "No members yet."}</p>}
     </section>
   </main>;
 }

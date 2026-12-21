@@ -21,7 +21,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     || path === "/signin" || path === "/welcome" || path === "/onboarding" || /^\/sessions\/[^/]+\/qa$/.test(path);
   const { track } = usePlayer();
   const wide = path.startsWith("/organiser/quiz/") || path.startsWith("/display/"); // projector screen
-  return <div className={`shell ${track && !immersive ? "has-mini" : ""}${wide ? " wide" : ""}`}>
+  const admin = path.startsWith("/organiser") && !wide; // staff console: full width, desktop-first
+  return <div className={`shell ${track && !immersive ? "has-mini" : ""}${wide ? " wide" : ""}${admin ? " admin-shell" : ""}`}>
     <div className="screen">{children}</div>
     {!immersive && <div className="dock">
       <MiniPlayer />

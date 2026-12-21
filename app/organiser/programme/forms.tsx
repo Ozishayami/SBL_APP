@@ -84,13 +84,13 @@ export function EventForm({ value, onChange }: { value: EventInput; onChange: (v
 export type SessionInput = Pick<Session, "title" | "topic" | "day" | "start" | "end" | "room" | "track" | "status" | "delivery" | "speakerIds"> & { platform?: Session["platform"]; meetingUrl?: string; speakerRoles: Record<string, string>; description: string };
 export const blankSession = (): SessionInput => ({ title: "", topic: "", description: "", day: 1, start: "09:00", end: "10:00", room: "", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: [], speakerRoles: {} });
 
-type MemberLite = { id: string; name: string; username: string; active: boolean; profile?: { title?: string; organization?: string } };
+type MemberLite = { id: string; name: string; username: string; active: boolean; role?: string; profile?: { title?: string; organization?: string } };
 
 export function SessionForm({ value, onChange, days, rooms = [] }: { value: SessionInput; onChange: (v: SessionInput) => void; days: SblEvent["days"]; rooms?: string[] }) {
   const set = <K extends keyof SessionInput>(k: K, v: SessionInput[K]) => onChange({ ...value, [k]: v });
   const [members, setMembers] = useState<MemberLite[]>([]);
   const [pick, setPick] = useState("");
-  useEffect(() => { api<{ members: MemberLite[] }>("/api/admin/members").then(r => { if (r.ok) setMembers(r.data.members.filter(m => m.active)); }); }, []);
+  useEffect(() => { api<{ members: MemberLite[] }>("/api/admin/members").then(r => { if (r.ok) setMembers(r.data.members.filter(m => m.active && m.role !== "organiser")); }); }, []);
   const byId = new Map(members.map(m => [m.id, m]));
   const add = (id: string) => {
     if (!id || value.speakerIds.includes(id)) return;

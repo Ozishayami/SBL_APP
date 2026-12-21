@@ -13,6 +13,7 @@ const PUBLIC_API = [
   /^\/api\/sessions\/[^/]+\/qa(\/.*)?$/,  // routes check organiser-only actions themselves
   /^\/api\/mux\/webhook$/,                 // verified by Mux signature
 ];
+const STAFF_HOME = /^\/(profile|onboarding|welcome)?$/;
 const ORGANISER = [/^\/organiser(\/.*)?$/, /^\/display(\/.*)?$/, /^\/api\/admin(\/.*)?$/];
 
 export async function middleware(req: NextRequest) {
@@ -50,6 +51,9 @@ export async function middleware(req: NextRequest) {
     return done(NextResponse.redirect(to));
   }
 
+  // Staff accounts operate the platform; their home is the control room, not the attendee app.
+  if (session.r === "organiser" && STAFF_HOME.test(pathname)) return done(NextResponse.redirect(new URL("/organiser", req.url)));
+
   if (ORGANISER.some(r => r.test(pathname)) && session.r !== "organiser") {
     if (isApi) return done(NextResponse.json({ error: "Organisers only." }, { status: 403 }));
     return done(NextResponse.redirect(new URL("/", req.url)));
@@ -83,5 +87,5 @@ async function recheck(s: Session): Promise<Session | null | "unavailable"> {
 
 export const config = {
   // Everything except Next internals and static files in /public.
-  matcher: ["/((?!_next/|favicon\\.ico|icon|apple-icon|brand/).*)"],
+  matcher: ["/((?!_next/|favicon\\.ico|icon|apple-icon|brand/|icons/|manifest\\.webmanifest|sw\\.js|offline\\.html).*)"],
 };

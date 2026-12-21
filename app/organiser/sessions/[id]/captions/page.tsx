@@ -124,7 +124,7 @@ export default function CaptionsPage() {
   const paras = toParagraphs(preview, { bySpeaker: false });
 
   return <main className="page organiser captions-page">
-    <header className="page-top compact"><Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link></header>
+    <header className="page-top compact"><Link href={session ? `/organiser/programme/${session.eventSlug}/sessions/${session.id}` : "/organiser/events"} className="round-btn" aria-label="Back to session"><ChevronLeft /></Link></header>
     <span className="kicker">Live captions</span>
     <h1 className="title-lg">{session.title}</h1>
     <p className="lede">Open this on a laptop connected to the sound desk (or with a microphone near the speakers) and keep it open for the whole session. Members read the captions live under the session.</p>

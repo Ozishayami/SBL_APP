@@ -39,7 +39,7 @@ export default function EventConsole() {
 
   return <main className="page organiser console">
     <header className="page-top compact">
-      <Link href="/organiser" className="round-btn" aria-label="Back to dashboard"><ChevronLeft /></Link>
+      <Link href="/organiser/events" className="round-btn" aria-label="Back to events"><ChevronLeft /></Link>
       <Link href={`/events/${slug}`} className="chip">View as member</Link>
     </header>
     <div className="console-head">

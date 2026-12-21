@@ -18,7 +18,7 @@ export default function ScreenRemote() {
   const slide = state?.slide ?? 0;
 
   return <main className="page organiser remote">
-    <header className="page-top compact"><Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link></header>
+    <header className="page-top compact"><Link href={session ? `/organiser/programme/${session.eventSlug}/sessions/${session.id}` : "/organiser/events"} className="round-btn" aria-label="Back to session"><ChevronLeft /></Link></header>
     <span className="kicker">Venue screen</span>
     <h1 className="title-lg">{session.title}</h1>
 

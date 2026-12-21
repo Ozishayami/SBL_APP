@@ -28,7 +28,7 @@ function stage(r: Rec): { text: string; done?: boolean; error?: boolean } {
  * Then Mux makes the audio file, Deepgram transcribes it with speaker detection,
  * and the organiser names the speakers.
  */
-export function RecordingUpload({ sessionId }: { sessionId: string }) {
+export function RecordingUpload({ sessionId, heading = true }: { sessionId: string; heading?: boolean }) {
   const [recs, setRecs] = useState<Rec[] | null>(null);
   const [mux, setMux] = useState(true);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -92,8 +92,8 @@ export function RecordingUpload({ sessionId }: { sessionId: string }) {
     setBusy(""); load();
   };
 
-  return <section className="section rec-upload" id="recording">
-    <div className="section-head"><h2>Recording</h2><p>Upload the session&apos;s audio or video. It&apos;s transcribed with the speakers separated; then you name them. Members can replay it once it&apos;s ready.</p></div>
+  return <section className={heading ? "section rec-upload" : "rec-upload"} id={heading ? "recording" : undefined}>
+    {heading && <div className="section-head"><h2>Recording</h2><p>Upload the session&apos;s audio or video. It&apos;s transcribed with the speakers separated; then you name them. Members can replay it once it&apos;s ready.</p></div>}
 
     {!mux && <p className="warn-note">Mux isn&apos;t set up on the server yet, so uploads can&apos;t start. Add MUX_TOKEN_ID and MUX_TOKEN_SECRET in Vercel and redeploy.</p>}
 

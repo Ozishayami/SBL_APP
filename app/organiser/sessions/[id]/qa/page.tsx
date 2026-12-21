@@ -47,7 +47,7 @@ export default function OrganiserQaPage() {
 
   return <main className="page organiser">
     <header className="page-top compact">
-      <Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link>
+      <Link href={session ? `/organiser/programme/${session.eventSlug}/sessions/${session.id}` : "/organiser/events"} className="round-btn" aria-label="Back to session"><ChevronLeft /></Link>
     </header>
     <span className="kicker">{event.shortTitle} · {session.start}</span>
     <h1 className="title-lg">Q&amp;A</h1>

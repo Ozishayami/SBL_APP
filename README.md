@@ -17,7 +17,7 @@ A dedicated single-organization NBA Section on Business Law digital events exper
 | `/profile` | Attendee profile, conference pass, privacy & networking settings |
 | `/sessions/[id]/qa` | Session Q&A — ask, upvote, now answering (open without sign-in) |
 | `/play/[quizId]` | Live quiz on the phone |
-| `/organiser/...` | Organiser backend: events (drafts, details, venue, dates, sessions, updates, sponsors, documents), members, speaker names, Q&A moderation, quiz host screen |
+| `/organiser/...` | Control room for staff (organiser accounts): its own desktop-first layout with Overview, Events, Audio & recordings, Quizzes and Accounts. Staff are operators, not attendees: `/`, `/profile` and onboarding send them to the control room, and they can't be speakers. Contents: events (drafts, details, venue, dates, sessions, updates, sponsors, documents), members, speaker names, Q&A moderation, quiz host screen |
 | `/onboarding` | Member profile set-up (name, title, firm, practice areas, year of call, city, contact); `?edit=1` edits it later |
 | `/explore`, `/calendar`, `/notifications`, `/speakers/[id]` | Supporting screens |
 
@@ -172,3 +172,9 @@ Appwrite Cloud project **NBA SBL App** (Frankfurt), database `sbl`. Full schema:
 - Votes, quiz players and answers are one row each with a deterministic id, so two phones writing at the same moment can't overwrite each other, and a second vote or answer is rejected by the database. Quiz scores are computed from the answers, never stored as totals.
 - Tested against the live project: full Q&A and two-player quiz in the browser, data kept across a server restart, and simultaneous duplicate answers or votes from one phone rejected (one accepted, the rest refused).
 - Server env vars: `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, optional `APPWRITE_ENDPOINT` (default Frankfurt) and `APPWRITE_DATABASE_ID` (default `sbl`).
+
+## Installing the app
+
+The site is an installable web app (`app/manifest.ts`, icons in `public/icons`, `public/sw.js`). The service worker only shows `offline.html` when there's no connection; it caches no member content.
+- **Android / Chrome / Edge:** menu → *Install app* (or the install prompt in the address bar).
+- **iPhone / iPad (Safari):** Share → *Add to Home Screen*.

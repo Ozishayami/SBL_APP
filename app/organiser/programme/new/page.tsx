@@ -22,7 +22,7 @@ export default function NewEvent() {
     router.push(`/organiser/programme/${r.data.event.slug}?tab=programme`);
   };
   return <main className="page organiser">
-    <header className="page-top compact"><Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link></header>
+    <header className="page-top compact"><Link href="/organiser/events" className="round-btn" aria-label="Back to events"><ChevronLeft /></Link></header>
     <h1 className="title-lg">New event</h1>
     <p className="lede">The event stays a draft, visible only to organisers, until you publish it.</p>
     <form className="member-form event-form" onSubmit={save}>

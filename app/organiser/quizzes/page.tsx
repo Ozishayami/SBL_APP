@@ -9,7 +9,6 @@ import { ChevronLeft } from "@/components/icons";
 export default function QuizzesAdmin() {
   useProgramme();
   return <main className="page organiser">
-    <header className="page-top compact"><Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link></header>
     <h1 className="title-lg">Quizzes</h1>
     <p className="lede">Write a quiz, attach it to a session, then host it from the venue screen. Members play on their phones; answers stay hidden until you reveal them.</p>
     <Link className="btn primary block" href="/organiser/quizzes/new">New quiz</Link>

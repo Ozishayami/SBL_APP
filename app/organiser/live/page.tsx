@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/components/interact";
 import { events, getSession, sessionsFor } from "@/lib/data";
-import { ChevronLeft } from "@/components/icons";
+import { RecordingUpload } from "@/components/recording-upload";
 
 type Stream = { muxConfigured: boolean; liveStreamId: string | null; signing: boolean; status?: "active" | "idle" | "disabled"; streamKey?: string | null; rtmpUrl?: string; audioOnly?: boolean | null };
 type OnAir = { sessionId: string | null; since: number };
@@ -20,6 +19,7 @@ export default function LivePage() {
   const [onAir, setOnAir] = useState<OnAir | null>(null);
   const [recs, setRecs] = useState<Rec[] | null>(null);
   const [showKey, setShowKey] = useState(false);
+  const [uploadFor, setUploadFor] = useState("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
 
@@ -45,9 +45,21 @@ export default function LivePage() {
   const onAirSession = onAir?.sessionId ? getSession(onAir.sessionId) : null;
 
   return <main className="page organiser">
-    <header className="page-top compact"><Link href="/organiser" className="round-btn" aria-label="Back"><ChevronLeft /></Link></header>
-    <h1 className="title-lg">Live audio</h1>
-    <p className="lede">The venue sends audio to Mux; signed-in members listen in the app. Each broadcast is recorded and transcribed with speakers automatically.</p>
+    <div className="ops-head"><div><h1>Audio &amp; recordings</h1></div></div>
+    <p className="lede">Upload recordings of sessions, or stream live from the venue. Everything is transcribed with the speakers separated.</p>
+
+    <section className="section" id="upload">
+      <div className="section-head"><h2>Upload a recording</h2><p>Pick the session it belongs to, then choose the audio or video file.</p></div>
+      <label className="field upload-pick"><span>Session</span>
+        <select value={uploadFor} onChange={e => setUploadFor(e.target.value)}>
+          <option value="">Choose a session…</option>
+          {nativeSessions.map(s => <option key={s.id} value={s.id}>{s.ev} · Day {s.day} {s.start} · {s.title}</option>)}
+        </select>
+      </label>
+      {uploadFor && <RecordingUpload key={uploadFor} sessionId={uploadFor} heading={false} />}
+    </section>
+
+    <div className="section-head section"><h2>Live stream</h2></div>
 
     {!stream ? <p className="empty">Loading…</p> : !stream.muxConfigured ? <p className="warn-note">Mux keys aren&apos;t set on the server. Add MUX_TOKEN_ID and MUX_TOKEN_SECRET in Vercel, then redeploy.</p> : !stream.liveStreamId ? (
       <section className="member-form">

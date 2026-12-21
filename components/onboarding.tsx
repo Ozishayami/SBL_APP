@@ -88,7 +88,7 @@ export function Onboarding({ signedIn }: { signedIn: boolean }) {
   const router = useRouter();
   const me = useMe();
   useEffect(() => {
-    if (!signedIn || !me || me.onboarded || NO_GATE.test(path)) return;
+    if (!signedIn || !me || me.onboarded || me.role === "organiser" || NO_GATE.test(path)) return; // staff accounts have no attendee profile
     router.replace(`/onboarding?next=${encodeURIComponent(path + window.location.search)}`);
   }, [signedIn, me, path, router]);
   return null;

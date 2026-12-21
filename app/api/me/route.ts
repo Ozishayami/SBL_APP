@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   if (!s) return NextResponse.json({ error: "Sign in first." }, { status: 401, headers: noStore });
   const m = await getMember(s.uid);
   if (!m) return NextResponse.json({ error: "Account not found." }, { status: 404, headers: noStore });
-  return NextResponse.json({ name: m.name, username: m.username, profile: m.profile }, { headers: noStore });
+  return NextResponse.json({ id: m.id, name: m.name, username: m.username, profile: m.profile }, { headers: noStore });
 }
 
 /** Body: { name?, profile?, complete? }. Only the member's own name and profile; never role or password. */
@@ -37,5 +37,5 @@ export async function PUT(req: Request) {
   const r = await updateMember(s.uid, { name: typeof body.name === "string" ? body.name : undefined, profile });
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status, headers: noStore });
   invalidateProgramme(); // speaker cards use the name, title and firm
-  return NextResponse.json({ name: r.member.name, username: r.member.username, profile: r.member.profile }, { headers: noStore });
+  return NextResponse.json({ id: r.member.id, name: r.member.name, username: r.member.username, profile: r.member.profile }, { headers: noStore });
 }

@@ -18,6 +18,15 @@ export function useMe(): Me | null | undefined {
   return me;
 }
 
+/** Remembers on this device that the member finished their profile, so the gate never sends them back. */
+const OB_KEY = (uid: string) => `sbl_onboarded:${uid}`;
+export const markOnboarded = (uid: string) => { try { localStorage.setItem(OB_KEY(uid), "1"); } catch { /* private mode */ } };
+export const onboardedHere = (uid: string) => { try { return localStorage.getItem(OB_KEY(uid)) === "1"; } catch { return false; } };
+
+/** Fresh signed-in state from the server (not the copy fetched when the app opened). */
+export const fetchMe = (): Promise<Me | null> =>
+  fetch("/api/auth/me", { cache: "no-store" }).then(r => r.ok ? r.json() : { user: null }).then((d: { user: Me | null }) => d.user).catch(() => null);
+
 export async function signOut() {
   await fetch("/api/auth/signout", { method: "POST" }).catch(() => null);
   window.location.href = "/signin";

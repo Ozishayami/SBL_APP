@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { sessions } from "@/lib/data";
-import { BrandLogo, useMe, type Me } from "./auth";
+import { BrandLogo, fetchMe, markOnboarded, onboardedHere, useMe, type Me } from "./auth";
 import { OPTION_CLASS, OPTION_SHAPES } from "./interact";
 import { useProgramme } from "./programme";
 import { ChevronLeft, PlayIcon, QuestionIcon, SearchIcon, SlidesIcon, SparkIcon, TranscriptIcon, HeadphonesIcon, CalendarIcon } from "./icons";
@@ -88,8 +88,17 @@ export function Onboarding({ signedIn }: { signedIn: boolean }) {
   const router = useRouter();
   const me = useMe();
   useEffect(() => {
-    if (!signedIn || !me || me.onboarded || me.role === "organiser" || NO_GATE.test(path)) return; // staff accounts have no attendee profile
-    router.replace(`/onboarding?next=${encodeURIComponent(path + window.location.search)}`);
+    // Staff accounts have no attendee profile. Only an explicit "not onboarded" counts: if the
+    // account couldn't be read, don't gate.
+    if (!signedIn || !me || me.onboarded !== false || me.role === "organiser" || NO_GATE.test(path)) return;
+    if (onboardedHere(me.id)) return;
+    let stop = false;
+    // `me` was fetched when the app opened; the member may have finished since. Check again first.
+    fetchMe().then(fresh => {
+      if (stop || !fresh || fresh.onboarded !== false) { if (fresh?.onboarded) markOnboarded(fresh.id); return; }
+      router.replace(`/onboarding?next=${encodeURIComponent(path + window.location.search)}`);
+    });
+    return () => { stop = true; };
   }, [signedIn, me, path, router]);
   return null;
 }

@@ -164,23 +164,31 @@ const SAMPLE_SESSIONS: Session[] = [
   { id: "ylf-open", eventSlug: "young-lawyers-forum", title: "Building a business law practice", topic: "Career paths for young lawyers", day: 1, start: "10:00", end: "11:00", room: "Main hall", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: ["sp-4"], slides: [] },
 ];
 
-export type Programme = { events: SblEvent[]; sessions: Session[]; speakers: Speaker[]; sample: boolean; v: string };
-export const SAMPLE_PROGRAMME: Programme = { events: SAMPLE_EVENTS, sessions: SAMPLE_SESSIONS, speakers: SAMPLE_SPEAKERS_LIST, sample: true, v: "sample" };
+/** What phones know about a quiz. Questions and answers stay on the server. */
+export type QuizSummary = { id: string; sessionId: string; title: string; count: number };
+const SAMPLE_QUIZ_SUMMARIES: QuizSummary[] = [{ id: "warmup", sessionId: "innovation", title: "Business law warm-up", count: 5 }];
+
+export type Programme = { events: SblEvent[]; sessions: Session[]; speakers: Speaker[]; quizzes: QuizSummary[]; sample: boolean; v: string };
+export const SAMPLE_PROGRAMME: Programme = { events: SAMPLE_EVENTS, sessions: SAMPLE_SESSIONS, speakers: SAMPLE_SPEAKERS_LIST, quizzes: SAMPLE_QUIZ_SUMMARIES, sample: true, v: "sample" };
 
 export let events: SblEvent[] = SAMPLE_EVENTS;
 export let sessions: Session[] = SAMPLE_SESSIONS;
 export let speakers: Speaker[] = SAMPLE_SPEAKERS_LIST;
+export let quizzes: QuizSummary[] = SAMPLE_QUIZ_SUMMARIES;
 /** True while the sample programme is showing (no real events yet). */
 export let isSampleProgramme = true;
 export let programmeVersion = "sample";
 
 export function setProgramme(p: Programme) {
-  events = p.events; sessions = p.sessions; speakers = p.speakers;
+  events = p.events; sessions = p.sessions; speakers = p.speakers; quizzes = p.quizzes ?? [];
   isSampleProgramme = p.sample; programmeVersion = p.v;
   recordings = p.sample ? SAMPLE_RECORDINGS : [];
   activities = p.sample ? SAMPLE_ACTIVITIES : [];
 }
-export const currentProgramme = (): Programme => ({ events, sessions, speakers, sample: isSampleProgramme, v: programmeVersion });
+export const currentProgramme = (): Programme => ({ events, sessions, speakers, quizzes, sample: isSampleProgramme, v: programmeVersion });
+export const getQuizSummary = (id: string) => quizzes.find(q => q.id === id);
+/** The quiz for a session (the most recently created if there are several). */
+export const quizForSession = (sessionId: string) => [...quizzes].reverse().find(q => q.sessionId === sessionId);
 
 const SAMPLE_RECORDINGS: Recording[] = [
   { id: "rec-opening", sessionId: "opening", title: "Opening plenary", eventSlug: "annual-conference", durationSec: 2580, progressSec: 1210, dateLabel: "Today", hasTranscript: true, attendeesOnly: true },

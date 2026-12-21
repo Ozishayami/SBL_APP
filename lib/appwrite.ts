@@ -40,6 +40,7 @@ export const Q = {
   equal: (attribute: string, value: string | number | boolean) => JSON.stringify({ method: "equal", attribute, values: [value] }),
   limit: (n: number) => JSON.stringify({ method: "limit", values: [n] }),
   cursorAfter: (id: string) => JSON.stringify({ method: "cursorAfter", values: [id] }),
+  greaterThan: (attribute: string, value: number) => JSON.stringify({ method: "greaterThan", attribute, values: [value] }),
 };
 
 const qs = (queries: string[]) => queries.map(q => `queries[]=${encodeURIComponent(q)}`).join("&");

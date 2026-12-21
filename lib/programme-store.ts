@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { appwriteEnabled, deleteFile, deleteRow, getRow, listRows, upsertRow, uploadFile, viewFile, type Row } from "@/lib/appwrite";
 import { listMembers, type Member } from "@/lib/auth/members";
+import { listQuizRows, summaries, type QuizRow } from "@/lib/quiz-store";
 import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, type ExternalPlatform, type Programme, type SblEvent, type Session, type SessionStatus, type Slide, type Speaker } from "@/lib/data";
 
 /**
@@ -59,13 +60,13 @@ export const speakerFromMember = (m: Member): Speaker => ({
 });
 
 /** Build the programme from rows (pure; exported for tests). */
-export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRows: DeckRow[], members: Member[]): Programme {
+export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRows: DeckRow[], members: Member[], quizRows: QuizRow[] = []): Programme {
   const liveDecks = new Map(deckRows.map(toDeck).filter(d => d.live && d.pages.length).map(d => [d.sessionId, d]));
   const withDecks = (list: Session[]) => list.map(s => liveDecks.has(s.id) ? { ...s, slides: deckSlides(liveDecks.get(s.id)!) } : s);
 
   let p: Omit<Programme, "v">;
   if (!evRows.length) {
-    p = { ...SAMPLE_PROGRAMME, sessions: withDecks(SAMPLE_PROGRAMME.sessions) };
+    p = { ...SAMPLE_PROGRAMME, sessions: withDecks(SAMPLE_PROGRAMME.sessions), quizzes: [...SAMPLE_PROGRAMME.quizzes, ...summaries(quizRows)] };
   } else {
     const events = evRows
       .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.$id.localeCompare(b.$id))
@@ -82,7 +83,7 @@ export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRo
       .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
     const used = new Set(sessions.flatMap(s => s.speakerIds));
     const speakers = [...used].map(id => speakerFromMember(byId.get(id)!));
-    p = { events, sessions: withDecks(sessions), speakers, sample: false };
+    p = { events, sessions: withDecks(sessions), speakers, quizzes: summaries(quizRows), sample: false };
   }
   const v = createHash("sha1").update(JSON.stringify(p)).digest("hex").slice(0, 12);
   return { ...p, v };
@@ -91,10 +92,10 @@ export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRo
 /** Load (10 s cache per server instance) and install the programme. */
 export async function loadProgramme(fresh = false): Promise<Programme> {
   if (!fresh && cache && Date.now() - cache.at < TTL) { setProgramme(cache.p); return cache.p; }
-  const [ev, ses, decks, members] = await Promise.all([
-    list<EventRow>("events"), list<SessionRow>("sessions"), list<DeckRow>("slide_decks"), listMembers(),
+  const [ev, ses, decks, members, quizRows] = await Promise.all([
+    list<EventRow>("events"), list<SessionRow>("sessions"), list<DeckRow>("slide_decks"), listMembers(), listQuizRows(),
   ]);
-  const p = buildProgramme(ev, ses, decks, members);
+  const p = buildProgramme(ev, ses, decks, members, quizRows);
   cache = { at: Date.now(), p };
   setProgramme(p);
   return p;
@@ -104,6 +105,7 @@ export async function loadProgramme(fresh = false): Promise<Programme> {
 export const publicProgramme = (p: Programme): Programme => ({
   ...p,
   speakers: [],
+  quizzes: [],
   sessions: p.sessions.map(s => ({ ...s, speakerIds: [], speakerRoles: {}, slides: [], meetingUrl: undefined, recordingId: undefined })),
 });
 

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isOrganiser } from "@/lib/admin";
 import { hostView, type HostAction } from "@/lib/interact/quiz";
-import { getQuiz } from "@/lib/interact/sample-quizzes";
+import { loadProgramme } from "@/lib/programme-store";
+import { getQuizFull } from "@/lib/quiz-store";
 import { quizHost, readGame } from "@/lib/interact/store";
 import { safe } from "@/lib/interact/http";
 
@@ -13,7 +14,8 @@ const ACTIONS: HostAction[] = ["start", "reveal", "leaderboard", "next", "end", 
 export const GET = safe(async (req: Request, { params }: Ctx) => {
   if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { quizId } = await params;
-  const quiz = getQuiz(quizId);
+  await loadProgramme();
+  const quiz = await getQuizFull(quizId);
   if (!quiz) return NextResponse.json({ error: "unknown quiz" }, { status: 404 });
   return NextResponse.json(hostView(await readGame(quizId), quiz), { headers: { "Cache-Control": "no-store" } });
 });
@@ -22,7 +24,8 @@ export const GET = safe(async (req: Request, { params }: Ctx) => {
 export const POST = safe(async (req: Request, { params }: Ctx) => {
   if (!(await isOrganiser(req))) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { quizId } = await params;
-  const quiz = getQuiz(quizId);
+  await loadProgramme();
+  const quiz = await getQuizFull(quizId);
   if (!quiz) return NextResponse.json({ error: "unknown quiz" }, { status: 404 });
   const { action } = await req.json().catch(() => ({})) as { action?: HostAction };
   if (!action || !ACTIONS.includes(action)) return NextResponse.json({ error: "invalid action" }, { status: 400 });

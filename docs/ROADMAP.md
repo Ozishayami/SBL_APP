@@ -3,8 +3,8 @@
 What is still to build. Items marked *sample* in the app today are placeholders, not production features.
 
 ## Next up
-- **Live captions** during sessions (stream audio to Deepgram, publish the text as it arrives).
-- **Quiz authoring** (organisers write quizzes instead of the sample ones).
+- **Member onboarding** — first-run tour of the app's features.
+- **Captions go-live** — put a Deepgram key with the Member role (or higher) in Vercel `DEEPGRAM_API_KEY`, then test with the venue laptop on real room audio.
 - **Security upgrade** — Next.js to a patched release (`npm audit`: next critical, postcss and sharp high; these predate the app's features).
 - **Mux go-live** — set Vercel `MUX_TOKEN_ID` / `MUX_TOKEN_SECRET`, add the webhook and `MUX_WEBHOOK_SECRET`, then Organiser → Live audio → Set up.
 
@@ -26,4 +26,4 @@ What is still to build. Items marked *sample* in the app today are placeholders,
 - Member networking / connect requests.
 
 ## Done
-Appwrite storage · open Q&A with upvotes · quizzes · light/dark theme · transcripts with speaker labels · sign-in and organiser Members page · Mux live audio and recordings · venue screen (slides, Q&A, quiz, holding) with phone remote and members following the presenter's slide · real programme managed by organisers (events, sessions, member speakers with profiles) · speaker slides: PDF upload, presented from the speaker's phone, organiser go-live.
+Appwrite storage · open Q&A with upvotes · quizzes · light/dark theme · transcripts with speaker labels · sign-in and organiser Members page · Mux live audio and recordings · venue screen (slides, Q&A, quiz, holding) with phone remote and members following the presenter's slide · real programme managed by organisers (events, sessions, member speakers with profiles) · speaker slides: PDF upload, presented from the speaker's phone, organiser go-live · live captions from a venue laptop (Deepgram streaming) · quiz authoring by organisers.

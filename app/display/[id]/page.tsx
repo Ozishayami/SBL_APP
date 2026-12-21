@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getEvent, getSession, speakersFor } from "@/lib/data";
-import { quizForSession } from "@/lib/interact/sample-quizzes";
+import { getEvent, getSession, speakersFor, quizForSession } from "@/lib/data";
 import { sortQuestions, type PublicQuestion } from "@/lib/interact/qa";
 import { usePoll } from "@/components/interact";
 import { MODE_LABELS, useDisplay, type DisplayMode } from "@/components/display";

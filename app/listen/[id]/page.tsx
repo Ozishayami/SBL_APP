@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { quizForSession } from "@/lib/interact/sample-quizzes";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor } from "@/lib/data";
+import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor, quizForSession } from "@/lib/data";
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { toParagraphs } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
@@ -15,6 +14,7 @@ import { useTrackTranscript } from "@/components/transcript-source";
 import { useDisplay } from "@/components/display";
 import { SlideImage } from "@/components/slides";
 import { useProgramme } from "@/components/programme";
+import { useLiveCaptions } from "@/components/live-captions";
 import { Avatar, EventMark } from "@/components/ui";
 import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, SparkIcon, TranscriptIcon, UserIcon } from "@/components/icons";
 
@@ -39,9 +39,11 @@ export default function PlayerPage() {
   const track = p.track?.id === id ? p.track : resolveTrack(id);
   const live = track?.kind === "live";
   const source = useTrackTranscript(track);
-  const clock = source.sample ? p.position % SAMPLE_LOOP : p.position;
+  const captions = useLiveCaptions(live ? track?.session.id : undefined);
+  const realLive = live && captions.active; // real captions from the venue; otherwise sample text
+  const clock = realLive ? captions.end : source.sample ? p.position % SAMPLE_LOOP : p.position;
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
-  const labelled = useLabelledSegments(live ? stateAt(REPLAY, clock) : source.segments, labels);
+  const labelled = useLabelledSegments(realLive ? captions.segments : live ? stateAt(REPLAY, clock) : source.segments, labels);
   const { refresh } = useProgramme();
   useEffect(() => { // live: pick up slides as soon as organisers make them live
     if (!live) return;

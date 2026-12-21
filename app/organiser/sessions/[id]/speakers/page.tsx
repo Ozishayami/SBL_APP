@@ -23,7 +23,8 @@ export default function SpeakerLabelsPage() {
   const { labels: remote, setLabels: setRemote, persistent } = useSpeakerLabels(id);
   const [draft, setDraft] = useState<SpeakerLabels | null>(null);
   const [status, setStatus] = useState<{ kind: "idle" | "saving" | "saved" | "error"; msg?: string }>({ kind: "idle" });
-  const [adding, setAdding] = useState<string | null>(null); // "v:<index>" or "s:<segment id>"
+  const [adding, setAdding] = useState<string | null>(null);
+  const [fixing, setFixing] = useState<string | null>(null); // passage whose picker is open
   const { refresh } = useProgramme();
 
   const labels = draft ?? remote;
@@ -36,6 +37,12 @@ export default function SpeakerLabelsPage() {
   const raw = realRec ? source.segments : sampleSegments;
   const detected = useMemo(() => detectedSpeakers(raw), [raw]);
   const labelled = useLabelledSegments(raw, labels);
+  // Consecutive passages by the same person read as one block of paragraphs.
+  const blocks = useMemo(() => labelled.segments.reduce<{ speaker: number | null; segs: typeof labelled.segments }[]>((out, seg) => {
+    const last = out[out.length - 1];
+    if (last && last.speaker === seg.speaker) last.segs.push(seg); else out.push({ speaker: seg.speaker, segs: [seg] });
+    return out;
+  }, []), [labelled.segments]);
 
   if (!session) return <main className="page"><p className="empty">Unknown session.</p></main>;
   const event = getEvent(session.eventSlug)!;
@@ -102,22 +109,29 @@ export default function SpeakerLabelsPage() {
     </section>
 
     <section className="section">
-      <div className="section-head"><h2>Transcript</h2><p>Fix a single passage if the wrong voice was detected.</p></div>
+      <div className="section-head"><h2>Transcript</h2><p>Grouped by speaker. If one passage has the wrong voice, use “Wrong speaker?” under it.</p></div>
       <ol className="fix-list">
-        {labelled.segments.map(seg => {
-          const who = displayFor(labelled.who(seg.speaker));
-          const override = labels.segments[seg.id];
-          return <li key={seg.id} className={override ? "fix overridden" : "fix"}>
+        {blocks.map(b => {
+          const who = displayFor(labelled.who(b.speaker));
+          return <li key={b.segs[0].id} className="fix">
             <div className="fix-head">
               <Avatar speaker={who} size={24} />
               <strong>{who.name}</strong>
               {!who.confirmed && <span className="unconfirmed">unconfirmed</span>}
-              <time>{fmtTime(seg.start)}</time>
+              <time>{fmtTime(b.segs[0].start)}</time>
             </div>
-            <p>{seg.words.map(w => w.text).join(" ")}</p>
-            <AssignmentPicker compact value={override} onChange={a => setSegment(seg.id, a)} sessionPeople={sessionPeople} others={others} emptyLabel="Use voice name"
-              onAdd={canAdd ? () => setAdding(`s:${seg.id}`) : undefined} />
-            {addForm(`s:${seg.id}`, a => setSegment(seg.id, a))}
+            {b.segs.map(seg => {
+              const override = labels.segments[seg.id];
+              const open = override || fixing === seg.id || adding === `s:${seg.id}`;
+              return <div key={seg.id} className={override ? "fix-para overridden" : "fix-para"}>
+                <p>{seg.words.map(w => w.text).join(" ")}</p>
+                {open ? <>
+                  <AssignmentPicker compact value={override} onChange={a => { setSegment(seg.id, a); if (!a) setFixing(null); }} sessionPeople={sessionPeople} others={others} emptyLabel="Use voice name"
+                    onAdd={canAdd ? () => setAdding(`s:${seg.id}`) : undefined} />
+                  {addForm(`s:${seg.id}`, a => setSegment(seg.id, a))}
+                </> : <button type="button" className="fix-link" onClick={() => setFixing(seg.id)}>Wrong speaker?</button>}
+              </div>;
+            })}
           </li>;
         })}
       </ol>

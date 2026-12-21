@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   const m = await getMember(s.uid).catch(() => null); // fresh name and onboarding state
   return NextResponse.json({ user: {
     id: s.uid, username: s.u, name: m?.name ?? s.n, role: s.r,
-    onboarded: Boolean(m?.profile.completedMs),
+    onboarded: m ? Boolean(m.profile.completedMs) : undefined, // undefined: couldn't check, so don't gate
     title: m?.profile.title, organization: m?.profile.organization,
   } }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -1,9 +1,10 @@
 "use client";
 
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BrandLogo, initials } from "@/components/auth";
+import { BrandLogo, initials, markOnboarded } from "@/components/auth";
 import { ChevronLeft } from "@/components/icons";
 import { PRACTICE_AREAS } from "@/lib/practice-areas";
 
@@ -44,6 +45,8 @@ export default function OnboardingPage() {
       const d = await r.json();
       if (!r.ok) { setError(d.error ?? "Couldn't load your profile."); return; }
       const p = d.profile ?? {};
+      // Already set up and not editing: don't make them do it again.
+      if (p.completedMs && q.get("edit") !== "1") { if (d.id) markOnboarded(d.id); window.location.replace(safeNext(q.get("next"))); return; }
       setUsername(d.username);
       setForm({
         name: d.name ?? "", title: p.title ?? "", organization: p.organization ?? "",
@@ -72,6 +75,7 @@ export default function OnboardingPage() {
       const r = await fetch("/api/me", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload(fields), complete }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setError(d.error ?? "Couldn't save. Try again."); return false; }
+      if (complete && d.id) markOnboarded(d.id);
       return true;
     } catch { setError("Couldn't save. Check your connection."); return false; }
     finally { setBusy(false); }

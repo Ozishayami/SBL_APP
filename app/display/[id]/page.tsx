@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getEvent, getSession, speakersFor, quizForSession } from "@/lib/data";
 import { sortQuestions, type PublicQuestion } from "@/lib/interact/qa";
 import { usePoll } from "@/components/interact";
-import { MODE_LABELS, useDisplay, type DisplayMode } from "@/components/display";
+import { MODE_LABELS, MODE_ORDER, useDisplay, type DisplayMode } from "@/components/display";
+import { PollBars, useSessionPoll } from "@/components/poll";
 import { BrandLogo } from "@/components/auth";
 import { Qr } from "@/components/qr";
 import { SlideImage } from "@/components/slides";
@@ -16,7 +17,7 @@ import { useProgramme } from "@/components/programme";
  * Venue screen (projector / TV) for one session: slides, live Q&A with a QR code,
  * the quiz, or a holding screen. Controlled here (keyboard / control bar) or from
  * an organiser's phone (Organiser → session → Display). Members' phones follow the slide.
- * Keys: ← → slides · 1 slides · 2 Q&A · 3 quiz · 4 holding · F full screen.
+ * Keys: ← → slides · 1 slides · 2 Q&A · 3 quiz · 4 poll · 5 holding · F full screen.
  */
 export default function DisplayPage() {
   const { id } = useParams<{ id: string }>();
@@ -57,7 +58,8 @@ export default function DisplayPage() {
       else if (k === "1") set({ mode: "slides" });
       else if (k === "2") set({ mode: "qa" });
       else if (k === "3" && quiz) set({ mode: "quiz" });
-      else if (k === "4") set({ mode: "blank" });
+      else if (k === "4") set({ mode: "poll" });
+      else if (k === "5") set({ mode: "blank" });
       else if (k === "f") toggleFullscreen();
     };
     window.addEventListener("keydown", onKey);
@@ -83,16 +85,18 @@ export default function DisplayPage() {
       ? <iframe className="d-quiz" src={`/organiser/quiz/${quiz.id}?embed=1`} title="Live quiz" />
       : <Holding title={session.title} sub="No quiz for this session." />)}
 
+    {mode === "poll" && <PollScreen sessionId={session.id} title={session.title} voteUrl={`${origin}/listen/${session.id}`} />}
+
     {mode === "blank" && <Holding title={session.title} sub={`${event.title} · ${session.start}–${session.end} · ${session.room}`} people={speakersFor(session).map(s => s.name).join(" · ")} />}
 
     {mode !== "quiz" && !(mode === "slides" && slides[slide]?.image) && <footer className="d-foot">
       <BrandLogo height={34} />
       <span className="d-foot-text">Ask questions on your phone: <strong>{qaUrl.replace(/^https?:\/\//, "")}</strong></span>
-      {mode !== "qa" && origin && <Qr value={qaUrl} size={86} label="QR code: session Q&A" />}
+      {mode !== "qa" && mode !== "poll" && origin && <Qr value={qaUrl} size={86} label="QR code: session Q&A" />}
     </footer>}
 
     <nav className={`d-controls${controls ? " on" : ""}`} aria-label="Display controls">
-      {(["slides", "qa", "quiz", "blank"] as DisplayMode[]).map((m, i) => <button key={m} className={mode === m ? "on" : ""} disabled={m === "quiz" && !quiz} onClick={() => set({ mode: m })} title={`${MODE_LABELS[m]} (${i + 1})`}>{MODE_LABELS[m]}</button>)}
+      {MODE_ORDER.map((m, i) => <button key={m} className={mode === m ? "on" : ""} disabled={m === "quiz" && !quiz} onClick={() => set({ mode: m })} title={`${MODE_LABELS[m]} (${i + 1})`}>{MODE_LABELS[m]}</button>)}
       <span className="d-sep" />
       <button onClick={() => set({ mode: "slides", slide: slide - 1 })} disabled={slide === 0} aria-label="Previous slide">←</button>
       <span className="d-count">{slides.length ? `${slide + 1}/${slides.length}` : "–"}</span>
@@ -108,6 +112,24 @@ export default function DisplayPage() {
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+function PollScreen({ sessionId, title, voteUrl }: { sessionId: string; title: string; voteUrl: string }) {
+  const { poll } = useSessionPoll(sessionId, 1500);
+  if (!poll) return <Holding title={title} sub="No poll for this session yet." />;
+  return <section className="d-poll">
+    <div className="d-poll-main">
+      <span className="d-eyebrow">{poll.state === "open" ? "Live poll" : "Poll results"}</span>
+      <h1>{poll.question}</h1>
+      <PollBars poll={poll} big />
+      <p className="d-poll-total">{poll.total} {poll.total === 1 ? "vote" : "votes"}{poll.state === "closed" ? " · poll closed" : ""}</p>
+    </div>
+    {poll.state === "open" && <aside className="d-qa-side">
+      <Qr value={voteUrl} size={240} label="QR code: vote in the app" />
+      <strong>Vote in the app</strong>
+      <span>Open this session in the NBA-SBL app</span>
+    </aside>}
+  </section>;
 }
 
 function Holding({ title, sub, people }: { title: string; sub: string; people?: string }) {

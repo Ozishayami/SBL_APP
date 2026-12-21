@@ -18,7 +18,8 @@ import { appwriteEnabled, getRow, upsertRow, type Row } from "@/lib/appwrite";
  * stream link stops working.
  */
 
-const API = "https://api.mux.com";
+// MUX_API_BASE exists only for automated tests against a stand-in server.
+const API = process.env.MUX_API_BASE || "https://api.mux.com";
 export const RTMP_URL = "rtmps://global-live.mux.com:443/app";
 
 export const muxConfigured = () => Boolean(process.env.MUX_TOKEN_ID && process.env.MUX_TOKEN_SECRET);
@@ -55,6 +56,8 @@ export type MuxAsset = {
   duration?: number;
   created_at: string;
   live_stream_id?: string;
+  passthrough?: string;
+  upload_id?: string;
   playback_ids?: MuxPlaybackId[];
   static_renditions?: { status?: string; files?: { name: string; status?: string }[] } | { name?: string; status?: string }[];
 };
@@ -170,12 +173,17 @@ export async function getLiveStreamForOrganiser(): Promise<OrganiserStream> {
  * with signed playback, then store both. Safe to call again: it only creates
  * what is missing.
  */
-export async function setUpLiveStream(passthrough = "nba-sbl-conference") {
+async function ensureSigningKey() {
   const cfg = await getMuxConfig(true);
   if (!cfg.signingKeyId || !cfg.signingKeyPrivate) {
     const key = await mux<{ id: string; private_key: string }>("/system/v1/signing-keys", { method: "POST" });
     await saveMuxConfig({ signingKeyId: key.id, signingKeyPrivate: key.private_key });
   }
+}
+
+export async function setUpLiveStream(passthrough = "nba-sbl-conference") {
+  await ensureSigningKey();
+  const cfg = await getMuxConfig(true);
   if (!cfg.liveStreamId) {
     const s = await mux<MuxLiveStream>("/video/v1/live-streams", {
       method: "POST",
@@ -208,6 +216,44 @@ export async function listLiveAssets(): Promise<MuxAsset[]> {
   const { liveStreamId } = await getMuxConfig();
   if (!muxConfigured() || !liveStreamId) return [];
   return mux<MuxAsset[]>(`/video/v1/assets?live_stream_id=${encodeURIComponent(liveStreamId)}&limit=100`);
+}
+
+// ---------- Uploaded recordings ----------
+
+/** Passthrough on assets organisers upload: "sbl-session:<session id>". */
+export const UPLOAD_TAG = "sbl-session:";
+export const sessionFromPassthrough = (p?: string) => p?.startsWith(UPLOAD_TAG) ? p.slice(UPLOAD_TAG.length) || null : null;
+
+export type MuxUpload = { id: string; url?: string; status: "waiting" | "asset_created" | "errored" | "cancelled" | "timed_out"; asset_id?: string; error?: { message?: string } };
+
+/**
+ * A one-off upload URL. The organiser's browser sends the file straight to Mux,
+ * so large recordings never pass through our server (which caps request bodies).
+ * The asset gets members-only playback and the audio.m4a file Deepgram transcribes.
+ */
+export async function createUpload(sessionId: string, corsOrigin: string): Promise<MuxUpload> {
+  await ensureSigningKey();
+  return mux<MuxUpload>("/video/v1/uploads", {
+    method: "POST",
+    body: JSON.stringify({
+      cors_origin: corsOrigin,
+      timeout: 3600,
+      new_asset_settings: {
+        playback_policy: ["signed"],
+        static_renditions: [{ resolution: "audio-only" }],
+        passthrough: UPLOAD_TAG + sessionId,
+      },
+    }),
+  });
+}
+
+export const getUpload = (id: string) => mux<MuxUpload>(`/video/v1/uploads/${encodeURIComponent(id)}`);
+
+/** Recent assets uploaded by organisers (for "Check Mux for recordings"). */
+export async function listUploadedAssets(): Promise<MuxAsset[]> {
+  if (!muxConfigured()) return [];
+  const all = await mux<MuxAsset[]>("/video/v1/assets?limit=100");
+  return all.filter(a => sessionFromPassthrough(a.passthrough));
 }
 
 /** True once Mux has finished the audio.m4a rendition (both static-rendition API shapes). */

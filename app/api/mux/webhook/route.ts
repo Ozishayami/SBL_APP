@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { getAsset, getMuxConfig, verifyMuxSignature } from "@/lib/mux";
-import { getRecordingById, markAudioReady, recordingIdFor, transcribeRecording, upsertFromAsset } from "@/lib/recordings-store";
+import { getAsset, getMuxConfig, sessionFromPassthrough, verifyMuxSignature } from "@/lib/mux";
+import { claimTranscription, getRecordingById, markAudioReady, recordingIdFor, transcribeRecording, upsertFromAsset } from "@/lib/recordings-store";
 
 /**
  * Mux webhook. In the Mux dashboard: Settings → Webhooks → add
@@ -9,11 +9,12 @@ import { getRecordingById, markAudioReady, recordingIdFor, transcribeRecording, 
  *
  * - live stream active/idle: refresh cached broadcast state
  * - asset created/ready from our live stream: store the recording, linked to the session on air
+ * - asset uploaded by an organiser (passthrough "sbl-session:<id>"): store it, linked to that session
  * - audio rendition ready: transcribe with Deepgram (after replying to Mux)
  */
 export const maxDuration = 300;
 
-type MuxEvent = { type?: string; object?: { type?: string; id?: string }; data?: { id?: string; asset_id?: string; live_stream_id?: string } };
+type MuxEvent = { type?: string; object?: { type?: string; id?: string }; data?: { id?: string; asset_id?: string; live_stream_id?: string; passthrough?: string } };
 
 export async function POST(req: Request) {
   const secret = process.env.MUX_WEBHOOK_SECRET;
@@ -32,7 +33,8 @@ export async function POST(req: Request) {
     if (type === "video.asset.created" || type === "video.asset.ready" || type === "video.asset.live_stream_completed" || type === "video.asset.errored") {
       const { liveStreamId } = await getMuxConfig();
       const assetId = e.data?.id ?? e.object?.id;
-      if (assetId && liveStreamId && e.data?.live_stream_id === liveStreamId) {
+      const ours = (liveStreamId && e.data?.live_stream_id === liveStreamId) || sessionFromPassthrough(e.data?.passthrough);
+      if (assetId && ours) {
         await upsertFromAsset(await getAsset(assetId));
         revalidateTag("mux");
       }
@@ -45,7 +47,7 @@ export async function POST(req: Request) {
         await markAudioReady(assetId);
         const id = recordingIdFor(assetId);
         const rec = await getRecordingById(id);
-        if (rec && (rec.transcriptStatus === "none" || rec.transcriptStatus === "failed")) after(() => transcribeRecording(id));
+        if (rec && (rec.transcriptStatus === "none" || rec.transcriptStatus === "failed") && await claimTranscription(id)) after(() => transcribeRecording(id));
       }
     }
   } catch (err) {

@@ -162,8 +162,10 @@ function SessionRow({ s, ev, refresh }: { s: Session; ev: SblEvent; refresh: Tab
       <span className="org-links">
         <Link className="chip" href={`/organiser/sessions/${s.id}/qa`}>Q&amp;A</Link>
         <Link className="chip" href={`/present/${s.id}`}>Slides</Link>
+        <Link className="chip" href={`/organiser/sessions/${s.id}/polls`}>Polls</Link>
         <Link className="chip" href={`/organiser/sessions/${s.id}/display`}>Screen</Link>
         {s.delivery === "native" && <Link className="chip" href={`/organiser/sessions/${s.id}/captions`}>Captions</Link>}
+        {s.delivery === "native" && <Link className="chip" href={`/organiser/programme/${ev.slug}/sessions/${s.id}#recording`}>Recording</Link>}
       </span>
     </div>}
     {err && <p className="ob-error" role="alert">{err}</p>}

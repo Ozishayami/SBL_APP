@@ -1,6 +1,6 @@
 import "server-only";
 import { appwriteEnabled, createRow, getRow, isConflict, listRows, rowId, updateRow, upsertRow, type Row } from "@/lib/appwrite";
-import { audioRenditionReady, getAsset, listLiveAssets, pickPlayback, playbackUrl, type MuxAsset } from "@/lib/mux";
+import { audioRenditionReady, getAsset, listLiveAssets, listUploadedAssets, muxConfigured, pickPlayback, playbackUrl, sessionFromPassthrough, type MuxAsset } from "@/lib/mux";
 import { transcribeUrl } from "@/lib/transcript/deepgram";
 import { packSegments, unpackSegments, type Segment } from "@/lib/transcript/model";
 import { getSession } from "@/lib/data";
@@ -85,9 +85,10 @@ export async function upsertFromAsset(a: MuxAsset): Promise<StoredRecording> {
     await patchRec(id, { ...live, audio_ready: existing.audio_ready || live.audio_ready });
     return toRec({ ...existing, ...live, audio_ready: existing.audio_ready || live.audio_ready });
   }
-  const onAir = await getOnAir();
+  // Uploaded files name their session; live recordings take the session on air.
+  const wanted = sessionFromPassthrough(a.passthrough) ?? (await getOnAir()).sessionId;
   await loadProgramme();
-  const sessionId = onAir.sessionId && getSession(onAir.sessionId) ? onAir.sessionId : null;
+  const sessionId = wanted && getSession(wanted) ? wanted : null;
   const row = {
     asset_id: a.id, session_id: sessionId, title: null, ...live,
     created_ms: Date.parse(a.created_at) || (Number(a.created_at) * 1000) || Date.now(),
@@ -120,9 +121,38 @@ export async function updateRecording(id: string, p: RecordingPatch): Promise<St
 
 /** Bring in any recordings the webhook missed. */
 export async function syncFromMux(): Promise<number> {
-  const assets = await listLiveAssets();
+  const [live, uploaded] = await Promise.all([listLiveAssets(), listUploadedAssets()]);
+  const assets = [...new Map([...live, ...uploaded].map(a => [a.id, a])).values()];
   for (const a of assets) await upsertFromAsset(a);
   return assets.length;
+}
+
+/**
+ * Move unfinished recordings along without relying on the webhook: refresh
+ * their state from Mux and claim the transcription of any whose audio file is
+ * ready. Returns the ids to transcribe (run them after replying).
+ */
+export async function advancePending(maxAgeMs = 2 * 86400_000): Promise<string[]> {
+  if (!muxConfigured()) return [];
+  const recent = (await listRecordings({ includeHidden: true }))
+    .filter(r => Date.now() - r.createdMs < maxAgeMs && r.status !== "errored" && (r.status !== "ready" || !r.audioReady || r.transcriptStatus === "none"))
+    .slice(0, 5);
+  const start: string[] = [];
+  for (const r of recent) {
+    try {
+      const fresh = await upsertFromAsset(await getAsset(r.assetId));
+      if (fresh.audioReady && fresh.transcriptStatus === "none" && await claimTranscription(fresh.id)) start.push(fresh.id);
+    } catch (e) { console.error("advancePending", r.id, e); }
+  }
+  return start;
+}
+
+/** Mark a recording as being transcribed, unless that already started. */
+export async function claimTranscription(id: string): Promise<boolean> {
+  const r = await getRec(id);
+  if (!r || r.transcript_status === "pending" || r.transcript_status === "ready") return false;
+  await patchRec(id, { transcript_status: "pending", transcript_error: null });
+  return true;
 }
 
 /** Signed HLS URL for playback by a signed-in member. */

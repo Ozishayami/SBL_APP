@@ -66,6 +66,8 @@ Setup (once):
 
 During the event: in **Organiser → Live audio**, choose the session that is **on air**; change it when the next session starts. Members see that session as live. When the encoder stops, Mux finishes the recording, the webhook stores it under the on-air session, and once Mux's audio file is ready it's transcribed automatically (a few minutes). Organisers can relink, rename, hide or re-transcribe recordings there, and pull in any the webhook missed ("Check Mux for recordings").
 
+**Uploading a recording** (no live stream needed): Organiser → event → Programme → a session → **Recording** → Upload recording (audio or video, any size Mux accepts). The browser sends the file straight to Mux (`POST /api/admin/recordings {action:"upload"}` returns a one-off upload URL), so it never passes through Vercel. The recording is linked to that session, transcribed with speaker detection as soon as Mux's audio file is ready (the organiser pages move it along even without the webhook), then **Name the speakers**. Needs `MUX_TOKEN_ID` / `MUX_TOKEN_SECRET` and `DEEPGRAM_API_KEY`.
+
 Routes: `GET /api/live/status` (broadcast state, on-air session, signed stream URL), `GET /api/recordings` and `GET /api/recordings/<id>/transcript` (members), `/api/admin/live` and `/api/admin/recordings` (organisers), `POST /api/mux/webhook` (signature-verified).
 
 Not yet: live captions during the broadcast need the live worker (`scripts/live-transcribe.mts`) running next to the encoder and a way to publish its output to the app.
@@ -125,6 +127,7 @@ How it works and limits:
 - Phones poll the app every 1–3 s (no WebSockets needed). The server caches reads for under a second, so a full room costs roughly one database read per second per server instance.
 - Organiser actions need an organiser sign-in.
 - Stored in Appwrite (see **Database** below); in server memory when Appwrite isn't configured, which is fine locally but not on Vercel.
+- **Live polls:** Organiser → session → **Polls**. Write a question with 2–6 options (Yes/No and agree-scale shortcuts), open it (one open poll per session), close it. Signed-in members vote on the session's player screen and can change their vote while it's open; they see results after voting unless the organiser hides them. The venue screen has a **Poll** mode (key 4) with live bars and a QR code. Tables `polls` and `poll_votes`.
 - **Writing quizzes:** Organiser → Quizzes → New quiz. Title, the session it belongs to, 1–50 questions with 2–4 answers each, the correct answer and a timer (10–60 s). Members listening to that session see a "Live quiz" card. Quizzes are stored in the `quizzes` table; phones only ever receive the title and question count until a question is shown, and the correct answer only after the reveal.
 - The **sample** quiz (`lib/interact/sample-quizzes.ts`) only appears while the sample programme is showing.
 - Logic: `lib/interact/qa.ts`, `lib/interact/quiz.ts` (tested in `tests/interact.test.ts`). APIs under `app/api/sessions/[id]/qa` and `app/api/quiz/[quizId]`.

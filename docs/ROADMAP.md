@@ -8,7 +8,6 @@ What is still to build. Items marked *sample* in the app today are placeholders,
 - **Mux go-live** — set Vercel `MUX_TOKEN_ID` / `MUX_TOKEN_SECRET`, add the webhook and `MUX_WEBHOOK_SECRET`, then Organiser → Live audio → Set up.
 
 ## Sessions
-- Live polls (single question, results on the venue screen).
 - Shareable highlight audio clips.
 
 ## AI
@@ -25,4 +24,4 @@ What is still to build. Items marked *sample* in the app today are placeholders,
 - Member networking / connect requests.
 
 ## Done
-Appwrite storage · open Q&A with upvotes · quizzes · light/dark theme · transcripts with speaker labels · sign-in and organiser Members page · Mux live audio and recordings · venue screen (slides, Q&A, quiz, holding) with phone remote and members following the presenter's slide · real programme managed by organisers (events, sessions, member speakers with profiles) · speaker slides: PDF upload, presented from the speaker's phone, organiser go-live · live captions from a venue laptop (Deepgram streaming) · quiz authoring by organisers · member onboarding tour (Profile → App tour) · member profile onboarding · glass floating controls · organiser event console (drafts, details, venue, updates, sponsors, documents, calendar export).
+Appwrite storage · open Q&A with upvotes · quizzes · light/dark theme · transcripts with speaker labels · sign-in and organiser Members page · Mux live audio and recordings · venue screen (slides, Q&A, quiz, holding) with phone remote and members following the presenter's slide · real programme managed by organisers (events, sessions, member speakers with profiles) · speaker slides: PDF upload, presented from the speaker's phone, organiser go-live · live captions from a venue laptop (Deepgram streaming) · quiz authoring by organisers · member onboarding tour (Profile → App tour) · member profile onboarding · glass floating controls · organiser event console (drafts, details, venue, updates, sponsors, documents, calendar export) · recording upload per session (direct to Mux, auto-transcribed) · live polls (phones and venue screen).

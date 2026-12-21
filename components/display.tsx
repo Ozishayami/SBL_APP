@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/interact";
 
-export type DisplayMode = "slides" | "qa" | "quiz" | "blank";
+export type DisplayMode = "slides" | "qa" | "quiz" | "poll" | "blank";
+export const MODE_ORDER: DisplayMode[] = ["slides", "qa", "quiz", "poll", "blank"];
 export type DisplayState = { mode: DisplayMode; slide: number; updatedMs: number };
-export const MODE_LABELS: Record<DisplayMode, string> = { slides: "Slides", qa: "Q&A", quiz: "Quiz", blank: "Holding screen" };
+export const MODE_LABELS: Record<DisplayMode, string> = { slides: "Slides", qa: "Q&A", quiz: "Quiz", poll: "Poll", blank: "Holding screen" };
 
 /** Venue-screen state for a session, polled; `set` is for organisers. */
 export function useDisplay(sessionId: string | undefined, everyMs = 1000) {

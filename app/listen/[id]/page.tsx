@@ -12,6 +12,7 @@ const REPLAY = buildReplay(sampleSegments);
 import { usePlayer, resolveTrack } from "@/components/player";
 import { useTrackTranscript } from "@/components/transcript-source";
 import { useDisplay } from "@/components/display";
+import { PollCard } from "@/components/poll";
 import { SlideImage } from "@/components/slides";
 import { useProgramme } from "@/components/programme";
 import { useLiveCaptions } from "@/components/live-captions";
@@ -130,6 +131,8 @@ export default function PlayerPage() {
     </div>
 
     {quiz && <Link href={`/play/${quiz.id}`} className="quiz-banner"><SparkIcon size={18} /><span><strong>Live quiz</strong><small>{quiz.title}</small></span><span className="btn small primary">Join</span></Link>}
+
+    <PollCard sessionId={track.session.id} />
 
     <Link href={`/listen/${id}/transcript`} className="peek">
       <div className="peek-head"><strong>{live ? "Live transcript" : "Transcript"}</strong><span>Open <ChevronRight size={14} /></span></div>

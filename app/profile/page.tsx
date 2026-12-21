@@ -84,6 +84,7 @@ export default function ProfilePage() {
       <ul className="list">
         {me && sessions.some(s => s.speakerIds.includes(me.id)) && <li><Link href="/present" className="row"><span className="row-body"><strong>My sessions as speaker</strong><span className="row-text">Upload and present your slides</span></span><ChevronRight size={18} /></Link></li>}
         {me?.role === "organiser" && <li><Link href="/organiser" className="row"><span className="row-body"><strong>Organiser dashboard</strong><span className="row-text">Members, Q&amp;A, speakers, quizzes</span></span><ChevronRight size={18} /></Link></li>}
+        <li><Link href="/welcome" className="row"><span className="row-body"><strong>App tour</strong><span className="row-text">What you can do in the app</span></span><ChevronRight size={18} /></Link></li>
         <li><button className="row signout-row" onClick={signOut}><span className="row-body"><strong className="danger-text">Sign out</strong></span></button></li>
       </ul>
     </section>

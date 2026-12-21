@@ -128,6 +128,10 @@ How it works and limits:
 - The **sample** quiz (`lib/interact/sample-quizzes.ts`) only appears while the sample programme is showing.
 - Logic: `lib/interact/qa.ts`, `lib/interact/quiz.ts` (tested in `tests/interact.test.ts`). APIs under `app/api/sessions/[id]/qa` and `app/api/quiz/[quizId]`.
 
+## Member onboarding
+
+After a member's first sign-in on a device, a short tour covers the programme, live audio, transcripts and captions, slides, bookmarks, Q&A and quizzes, plus a step for members listed as speakers. Swipe, use Next/Back or the arrow keys; Skip or Escape closes it. It's remembered per member on that device (localStorage `sbl_tour_v1:<member id>`), and Profile → App tour (`/welcome`) replays it. It never appears on sign-in, open Q&A, the venue screen or quiz screens. Code: `components/onboarding.tsx`.
+
 ## Sign-in and access
 
 Until the SBL member database is integrated, members sign in with a username and password.

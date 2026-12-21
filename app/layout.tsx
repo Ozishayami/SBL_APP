@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { PlayerProvider } from "@/components/player";
 import { AppShell } from "@/components/app-shell";
 import { ProgrammeProvider } from "@/components/programme";
+import { Onboarding } from "@/components/onboarding";
 import { loadProgramme, publicProgramme } from "@/lib/programme-store";
 import { COOKIE, verifySession } from "@/lib/auth/session";
 import { SAMPLE_PROGRAMME } from "@/lib/data";
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <ProgrammeProvider initial={programme} signedIn={signedIn}>
         <PlayerProvider>
           <AppShell>{children}</AppShell>
+          <Onboarding signedIn={signedIn} />
         </PlayerProvider>
       </ProgrammeProvider>
     </body>

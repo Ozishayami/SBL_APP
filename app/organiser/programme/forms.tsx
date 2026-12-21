@@ -3,48 +3,90 @@
 import { useEffect, useState } from "react";
 import type { SblEvent, Session } from "@/lib/data";
 import { api } from "@/components/interact";
+import { rangeLabel } from "@/lib/dates";
 
-export type EventInput = Pick<SblEvent, "title" | "shortTitle" | "kind" | "dateLabel" | "venue" | "description" | "status"> & { days: { label: string; date: string }[] };
-export const blankEvent = (): EventInput => ({ title: "", shortTitle: "", kind: "conference", dateLabel: "", venue: "", description: "", status: "upcoming", days: [{ label: "Day 1", date: "" }] });
+export type EventInput = Pick<SblEvent, "title" | "shortTitle" | "kind" | "dateLabel" | "venue" | "description" | "status" | "hue"> & {
+  days: { label: string; date: string; iso?: string }[];
+  address: string; mapUrl: string; registrationUrl: string; cpdPoints: string; contactEmail: string; contactPhone: string; rooms: string;
+};
+export const blankEvent = (): EventInput => ({ title: "", shortTitle: "", kind: "conference", dateLabel: "", venue: "", description: "", status: "upcoming", hue: 226, days: [{ label: "Day 1", date: "", iso: "" }], address: "", mapUrl: "", registrationUrl: "", cpdPoints: "", contactEmail: "", contactPhone: "", rooms: "" });
+export const eventInputFrom = (e: SblEvent): EventInput => ({
+  title: e.title, shortTitle: e.shortTitle, kind: e.kind,
+  // An automatic date range is left blank so it follows the days when they change.
+  dateLabel: e.dateLabel === rangeLabel(e.days.map(d => d.iso).filter((x): x is string => Boolean(x))) ? "" : e.dateLabel, venue: e.venue, description: e.description, status: e.status, hue: e.hue,
+  days: e.days.map(d => ({ label: d.label, date: d.date, iso: d.iso ?? "" })),
+  address: e.address ?? "", mapUrl: e.mapUrl ?? "", registrationUrl: e.registrationUrl ?? "", cpdPoints: e.cpdPoints ? String(e.cpdPoints) : "",
+  contactEmail: e.contactEmail ?? "", contactPhone: e.contactPhone ?? "", rooms: (e.rooms ?? []).join(", "),
+});
+/** Body for the API. Day labels like "Mon 6" and the date range are filled in by the server from the dates. */
+export const eventPayload = (v: EventInput) => ({
+  ...v, cpdPoints: v.cpdPoints ? Number(v.cpdPoints) : 0,
+  rooms: v.rooms.split(/[,\n]/).map(r => r.trim()).filter(Boolean),
+  days: v.days.map(d => ({ label: d.label, iso: d.iso || undefined, date: d.iso ? "" : d.date })),
+  dateLabel: v.dateLabel,
+});
+const HUES = [{ h: 226, n: "SBL navy" }, { h: 205, n: "Blue" }, { h: 168, n: "Teal" }, { h: 145, n: "Green" }, { h: 32, n: "Amber" }, { h: 4, n: "Red" }, { h: 330, n: "Rose" }, { h: 265, n: "Violet" }];
 
 export function EventForm({ value, onChange }: { value: EventInput; onChange: (v: EventInput) => void }) {
   const set = <K extends keyof EventInput>(k: K, v: EventInput[K]) => onChange({ ...value, [k]: v });
-  const setDay = (i: number, k: "label" | "date", v: string) => set("days", value.days.map((d, j) => j === i ? { ...d, [k]: v } : d));
+  const setDay = (i: number, patch: Partial<EventInput["days"][number]>) => set("days", value.days.map((d, j) => j === i ? { ...d, ...patch } : d));
+  const nextIso = (iso?: string) => { if (!iso) return ""; const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
   return <>
-    <label className="field"><span>Event title</span><input value={value.title} onChange={e => set("title", e.target.value)} required placeholder="e.g. SBL Annual Business Law Conference 2027" /></label>
-    <div className="row2">
-      <label className="field"><span>Short name</span><input value={value.shortTitle} onChange={e => set("shortTitle", e.target.value)} placeholder="e.g. Annual Conference" maxLength={40} /></label>
-      <label className="field"><span>Type</span>
-        <select value={value.kind} onChange={e => set("kind", e.target.value as EventInput["kind"])}><option value="conference">Conference</option><option value="webinar">Webinar</option></select>
-      </label>
-    </div>
-    <div className="row2">
-      <label className="field"><span>Dates (as shown)</span><input value={value.dateLabel} onChange={e => set("dateLabel", e.target.value)} placeholder="e.g. 20 – 22 Dec" /></label>
-      <label className="field"><span>Status</span>
-        <select value={value.status} onChange={e => set("status", e.target.value as EventInput["status"])}><option value="upcoming">Upcoming</option><option value="live">Live now</option><option value="ended">Ended</option></select>
-      </label>
-    </div>
-    <label className="field"><span>Venue</span><input value={value.venue} onChange={e => set("venue", e.target.value)} placeholder="e.g. Eko Hotel, Lagos · or Online" /></label>
-    <label className="field"><span>Description</span><textarea rows={3} value={value.description} onChange={e => set("description", e.target.value)} /></label>
-    <div className="field"><span>Days</span>
-      <div className="day-rows">{value.days.map((d, i) => <div className="row2" key={i}>
-        <input aria-label={`Day ${i + 1} label`} value={d.label} onChange={e => setDay(i, "label", e.target.value)} placeholder={`Day ${i + 1}`} />
-        <input aria-label={`Day ${i + 1} date`} value={d.date} onChange={e => setDay(i, "date", e.target.value)} placeholder="e.g. Sun 20" />
+    <fieldset className="form-group"><legend>Basics</legend>
+      <label className="field"><span>Event title</span><input value={value.title} onChange={e => set("title", e.target.value)} required maxLength={160} placeholder="e.g. SBL Annual Business Law Conference 2027" /></label>
+      <div className="row2">
+        <label className="field"><span>Short name</span><input value={value.shortTitle} onChange={e => set("shortTitle", e.target.value)} placeholder="e.g. Annual Conference" maxLength={40} /></label>
+        <label className="field"><span>Type</span>
+          <select value={value.kind} onChange={e => set("kind", e.target.value as EventInput["kind"])}><option value="conference">Conference</option><option value="webinar">Webinar</option></select>
+        </label>
+      </div>
+      <div className="field"><span>Colour</span>
+        <div className="hue-pick" role="radiogroup" aria-label="Event colour">{HUES.map(c => <button type="button" key={c.h} role="radio" aria-checked={value.hue === c.h} aria-label={c.n} className={value.hue === c.h ? "on" : ""} style={{ background: `hsl(${c.h} 62% 34%)` }} onClick={() => set("hue", c.h)} />)}</div>
+      </div>
+      <label className="field"><span>About the event</span><textarea rows={4} value={value.description} onChange={e => set("description", e.target.value)} maxLength={4000} placeholder="Theme, who it's for, what attendees get." /></label>
+    </fieldset>
+
+    <fieldset className="form-group"><legend>Dates</legend>
+      <div className="day-rows">{value.days.map((d, i) => <div className="day-row" key={i}>
+        <input aria-label={`Day ${i + 1} name`} value={d.label} onChange={e => setDay(i, { label: e.target.value })} placeholder={`Day ${i + 1}`} maxLength={20} />
+        <input type="date" aria-label={`Day ${i + 1} date`} value={d.iso ?? ""} onChange={e => setDay(i, { iso: e.target.value })} />
       </div>)}</div>
       <div className="form-actions">
-        <button type="button" className="chip" onClick={() => set("days", [...value.days, { label: `Day ${value.days.length + 1}`, date: "" }])} disabled={value.days.length >= 14}>Add day</button>
+        <button type="button" className="chip" onClick={() => set("days", [...value.days, { label: `Day ${value.days.length + 1}`, date: "", iso: nextIso(value.days[value.days.length - 1]?.iso) }])} disabled={value.days.length >= 14}>Add day</button>
         {value.days.length > 1 && <button type="button" className="chip" onClick={() => set("days", value.days.slice(0, -1))}>Remove last day</button>}
       </div>
-    </div>
+      <div className="row2">
+        <label className="field"><span>Status</span>
+          <select value={value.status} onChange={e => set("status", e.target.value as EventInput["status"])}><option value="upcoming">Upcoming</option><option value="live">Happening now</option><option value="ended">Ended</option></select>
+        </label>
+        <label className="field"><span>Dates shown <small className="muted">(optional)</small></span><input value={value.dateLabel} onChange={e => set("dateLabel", e.target.value)} placeholder="Worked out from the days" maxLength={40} /></label>
+      </div>
+    </fieldset>
+
+    <fieldset className="form-group"><legend>Venue</legend>
+      <label className="field"><span>Venue name</span><input value={value.venue} onChange={e => set("venue", e.target.value)} maxLength={160} placeholder="e.g. Eko Hotel & Suites · or Online" /></label>
+      <label className="field"><span>Address</span><input value={value.address} onChange={e => set("address", e.target.value)} maxLength={240} placeholder="e.g. Plot 1415 Adetokunbo Ademola St, Victoria Island, Lagos" /></label>
+      <label className="field"><span>Map link</span><input value={value.mapUrl} onChange={e => set("mapUrl", e.target.value)} inputMode="url" maxLength={500} placeholder="Google Maps link" /></label>
+      <label className="field"><span>Halls and rooms</span><input value={value.rooms} onChange={e => set("rooms", e.target.value)} maxLength={600} placeholder="e.g. Main hall, Hall B, Boardroom" /><small className="muted">Separate with commas. Offered when you add sessions.</small></label>
+    </fieldset>
+
+    <fieldset className="form-group"><legend>Attendance</legend>
+      <label className="field"><span>Registration link</span><input value={value.registrationUrl} onChange={e => set("registrationUrl", e.target.value)} inputMode="url" maxLength={500} placeholder="https://…" /></label>
+      <div className="row2">
+        <label className="field"><span>CPD points</span><input value={value.cpdPoints} onChange={e => set("cpdPoints", e.target.value.replace(/[^\d.]/g, "").slice(0, 5))} inputMode="decimal" placeholder="e.g. 6" /></label>
+        <label className="field"><span>Contact phone</span><input type="tel" value={value.contactPhone} onChange={e => set("contactPhone", e.target.value)} maxLength={24} placeholder="+234…" /></label>
+      </div>
+      <label className="field"><span>Contact email</span><input type="email" value={value.contactEmail} onChange={e => set("contactEmail", e.target.value)} maxLength={160} placeholder="events@…" /></label>
+    </fieldset>
   </>;
 }
 
-export type SessionInput = Pick<Session, "title" | "topic" | "day" | "start" | "end" | "room" | "track" | "status" | "delivery" | "speakerIds"> & { platform?: Session["platform"]; meetingUrl?: string; speakerRoles: Record<string, string> };
-export const blankSession = (): SessionInput => ({ title: "", topic: "", day: 1, start: "09:00", end: "10:00", room: "", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: [], speakerRoles: {} });
+export type SessionInput = Pick<Session, "title" | "topic" | "day" | "start" | "end" | "room" | "track" | "status" | "delivery" | "speakerIds"> & { platform?: Session["platform"]; meetingUrl?: string; speakerRoles: Record<string, string>; description: string };
+export const blankSession = (): SessionInput => ({ title: "", topic: "", description: "", day: 1, start: "09:00", end: "10:00", room: "", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: [], speakerRoles: {} });
 
 type MemberLite = { id: string; name: string; username: string; active: boolean; profile?: { title?: string; organization?: string } };
 
-export function SessionForm({ value, onChange, days }: { value: SessionInput; onChange: (v: SessionInput) => void; days: SblEvent["days"] }) {
+export function SessionForm({ value, onChange, days, rooms = [] }: { value: SessionInput; onChange: (v: SessionInput) => void; days: SblEvent["days"]; rooms?: string[] }) {
   const set = <K extends keyof SessionInput>(k: K, v: SessionInput[K]) => onChange({ ...value, [k]: v });
   const [members, setMembers] = useState<MemberLite[]>([]);
   const [pick, setPick] = useState("");
@@ -60,6 +102,7 @@ export function SessionForm({ value, onChange, days }: { value: SessionInput; on
   return <>
     <label className="field"><span>Session title</span><input value={value.title} onChange={e => set("title", e.target.value)} required /></label>
     <label className="field"><span>Topic</span><input value={value.topic} onChange={e => set("topic", e.target.value)} placeholder="One line shown under the title" /></label>
+    <label className="field"><span>Description <small className="muted">(optional)</small></span><textarea rows={3} value={value.description} onChange={e => set("description", e.target.value)} maxLength={4000} placeholder="What the session covers, for the session page." /></label>
     <div className="row3">
       <label className="field"><span>Day</span>
         <select value={value.day} onChange={e => set("day", Number(e.target.value))}>{days.map(d => <option key={d.day} value={d.day}>{d.label}{d.date ? ` · ${d.date}` : ""}</option>)}</select>
@@ -74,7 +117,8 @@ export function SessionForm({ value, onChange, days }: { value: SessionInput; on
       <label className="field"><span>Status</span>
         <select value={value.status} onChange={e => set("status", e.target.value as SessionInput["status"])}><option value="upcoming">Upcoming</option><option value="live">Live now</option><option value="ended">Ended</option></select>
       </label>
-      <label className="field"><span>Room</span><input value={value.room} onChange={e => set("room", e.target.value)} placeholder="e.g. Hall B" /></label>
+      <label className="field"><span>Room</span><input value={value.room} onChange={e => set("room", e.target.value)} placeholder="e.g. Hall B" list="event-rooms" /></label>
+      <datalist id="event-rooms">{rooms.map(r => <option key={r} value={r} />)}</datalist>
     </div>
     <div className="row2">
       <label className="field"><span>Where</span>

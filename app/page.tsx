@@ -98,7 +98,7 @@ const activityIcon = (k: Activity["kind"]) => k === "recording" ? <HeadphonesIco
 
 function Activities() {
   return <section className="section">
-    <SectionHeader title="Latest activities" sub="All followed events" href="/notifications" />
+    <SectionHeader title={isSampleProgramme ? "Latest activities" : "Latest updates"} sub={isSampleProgramme ? "All followed events" : "From the organisers"} href="/notifications" />
     <ul className="list">
       {activities.map(a => {
         const ev = getEvent(a.eventSlug)!;

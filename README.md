@@ -17,7 +17,8 @@ A dedicated single-organization NBA Section on Business Law digital events exper
 | `/profile` | Attendee profile, conference pass, privacy & networking settings |
 | `/sessions/[id]/qa` | Session Q&A — ask, upvote, now answering (open without sign-in) |
 | `/play/[quizId]` | Live quiz on the phone |
-| `/organiser/...` | Organiser dashboard: members, speaker names, Q&A moderation, quiz host screen |
+| `/organiser/...` | Organiser backend: events (drafts, details, venue, dates, sessions, updates, sponsors, documents), members, speaker names, Q&A moderation, quiz host screen |
+| `/onboarding` | Member profile set-up (name, title, firm, practice areas, year of call, city, contact); `?edit=1` edits it later |
 | `/explore`, `/calendar`, `/notifications`, `/speakers/[id]` | Supporting screens |
 
 Native audio sessions and external webinars (Zoom / Google Meet) share one event model (`delivery: "native" | "external"`). Screenshots are in `docs/screens/`.
@@ -138,9 +139,23 @@ Until the SBL member database is integrated, members sign in with a username and
 
 - **Members** (registered SBL members): the whole app.
 - **Organisers**: the whole app plus the organiser dashboard (`/organiser`): members, Q&A moderation, speaker names, quiz hosting.
+
+### Events (organiser backend)
+
+`/organiser` lists events with their state (Draft / Published / Happening now / Ended). Each event opens a console at `/organiser/programme/{slug}` with tabs:
+
+- **Overview**: publish/unpublish, counts, event status, live sessions, a set-up checklist.
+- **Programme**: sessions by day, quick Upcoming/Live/Ended switch, links to Q&A, slides, screen and captions.
+- **Details**: title, type, colour, about, dates (real calendar dates), venue, address, map link, halls/rooms, registration link, CPD points, contact email and phone.
+- **Updates**: announcements (optional link, pin). Members see them on the event page, home and notifications.
+- **Sponsors & docs**: sponsors by tier, document links.
+
+New events start as **drafts**: only organisers see them until published. Members get Register and Add to calendar (.ics) buttons when a registration link and dates are set. Updates, documents and contacts are only sent to signed-in members.
 - **Everyone else**: only a session's Q&A link (`/sessions/<id>/qa`), to ask and upvote without signing in. Every other page redirects to `/signin`.
 
 How it works: `middleware.ts` checks a signed, httpOnly session cookie (`lib/auth/session.ts`, HMAC-SHA256 with `SESSION_SECRET`). Accounts live in the Appwrite `members` table with scrypt password hashes (`lib/auth/members.ts`). Every 10 minutes the middleware re-checks the account, so suspending a member, deleting them, or resetting their password signs them out within 10 minutes. Sign-in is throttled to 10 failed attempts per username and IP per 15 minutes (per server instance).
+
+New members are asked to set up their profile on first sign-in (`/onboarding`; `GET/PUT /api/me`). Email and phone are shown to organisers only.
 
 Accounts are managed in **Organiser → Members** (add, reset password, make organiser, suspend, delete; generated passwords are shown once). The first organiser is created with `node scripts/add-member.mjs <username> "<Full name>" organiser` (needs `APPWRITE_PROJECT_ID` and `APPWRITE_API_KEY`).
 

@@ -6,8 +6,8 @@ Timestamps ending `_ms` are Unix milliseconds (`bigint`).
 
 | Table | Row id | Columns | Indexes |
 | --- | --- | --- | --- |
-| `members` | `h` + sha256("member", username)[0:32] | `username` varchar 40 (lowercase), `name` varchar 120, `role` varchar 16 (member/organiser), `password_hash` varchar 255 (scrypt), `active` bool, `created_at` bigint ms, `session_version` int (bumped to sign a member out everywhere), `profile` longtext (JSON `{title, organization, bio}`, shown when the member speaks) | **unique** `username` |
-| `events` | event slug | `data` longtext (JSON of the event), `sort` bigint | |
+| `members` | `h` + sha256("member", username)[0:32] | `username` varchar 40 (lowercase), `name` varchar 120, `role` varchar 16 (member/organiser), `password_hash` varchar 255 (scrypt), `active` bool, `created_at` bigint ms, `session_version` int (bumped to sign a member out everywhere), `profile` longtext (JSON `{title, organization, bio, practiceAreas[], yearOfCall, city, email, phone, linkedin, completedMs}`; title/organization/bio shown when the member speaks, email/phone to organisers only) | **unique** `username` |
+| `events` | event slug | `data` longtext (JSON of the event, including `published`, dates, venue, rooms, sponsors, resources and announcements), `sort` bigint | |
 | `sessions` | `<slug>-<4 hex>` | `event_slug` varchar 64, `data` longtext (JSON of the session: times, room, status, `speakerIds` = member ids, `speakerRoles`), `sort` bigint | key `event_slug` |
 | `slide_decks` | session id | `name` varchar 200, `pages` longtext (JSON `[{f, w, h}]`, f = file id in bucket `slides`), `live` bool (organiser go-live), `uploaded_by` varchar 64, `updated_ms` | |
 | `live_captions` | `h` + sha256("cap", session, segment)[0:32] | `session_id` varchar 64, `data` longtext (JSON segment: words with timings, speaker, final flag), `updated_ms` bigint, `deleted` bool | key `session_id, updated_ms` |

@@ -21,12 +21,12 @@ export default function EditSession() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (s && !v) setV({ title: s.title, topic: s.topic, day: s.day, start: s.start, end: s.end, room: s.room, track: s.track, status: s.status, delivery: s.delivery, platform: s.platform, meetingUrl: s.meetingUrl, speakerIds: s.speakerIds, speakerRoles: s.speakerRoles ?? {} });
+    if (s && !v) setV({ title: s.title, topic: s.topic, day: s.day, start: s.start, end: s.end, room: s.room, track: s.track, status: s.status, delivery: s.delivery, platform: s.platform, meetingUrl: s.meetingUrl, speakerIds: s.speakerIds, speakerRoles: s.speakerRoles ?? {}, description: s.description ?? "" });
   }, [s, v]);
 
-  if (!ev || (!isNew && !s)) return <main className="page organiser"><p className="empty">Not found.</p><Link className="btn" href="/organiser/programme">Back to programme</Link></main>;
+  if (!ev || (!isNew && !s)) return <main className="page organiser"><p className="empty">Not found.</p><Link className="btn" href="/organiser">Back to dashboard</Link></main>;
 
-  const back = `/organiser/programme/${slug}`;
+  const back = `/organiser/programme/${slug}?tab=programme`;
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError("");
     const r = isNew
@@ -52,9 +52,11 @@ export default function EditSession() {
       <Link className="chip" href={`/present/${sid}`}>Slides</Link>
       <Link className="chip" href={`/organiser/sessions/${sid}/qa`}>Q&amp;A</Link>
       <Link className="chip" href={`/organiser/sessions/${sid}/display`}>Screen</Link>
+      <Link className="chip" href={`/organiser/sessions/${sid}/speakers`}>Speaker names</Link>
+      {s?.delivery === "native" && <Link className="chip" href={`/organiser/sessions/${sid}/captions`}>Captions</Link>}
     </div>}
     {v && <form className="member-form" onSubmit={save}>
-      <SessionForm value={v} onChange={setV} days={ev.days} />
+      <SessionForm value={v} onChange={setV} days={ev.days} rooms={ev.rooms} />
       {error && <p className="status-msg error" role="alert">{error}</p>}
       <div className="form-actions">
         <button className="btn primary" disabled={busy}>{busy ? "Saving…" : isNew ? "Create session" : "Save changes"}</button>

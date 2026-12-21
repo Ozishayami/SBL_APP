@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { agoLabel, getEvent, isSampleProgramme, quizzes, sessionsFor, speakersFor, type Resource, type SblEvent, type Session, type SessionStatus, type Sponsor } from "@/lib/data";
+import { agoLabel, getEvent, getSpeaker, isSampleProgramme, quizzes, sessionsFor, speakersFor, type Guest, type Resource, type SblEvent, type Session, type SessionStatus, type Sponsor } from "@/lib/data";
 import { api } from "@/components/interact";
 import { useProgramme } from "@/components/programme";
-import { EventMark } from "@/components/ui";
+import { Avatar, EventMark } from "@/components/ui";
+import { GuestForm } from "@/components/guest-form";
 import { ChevronLeft } from "@/components/icons";
 import { EventForm, eventInputFrom, eventPayload, type EventInput } from "../forms";
 
@@ -15,6 +16,7 @@ import { EventForm, eventInputFrom, eventPayload, type EventInput } from "../for
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "programme", label: "Programme" },
+  { id: "speakers", label: "Speakers" },
   { id: "details", label: "Details" },
   { id: "updates", label: "Updates" },
   { id: "extras", label: "Sponsors & docs" },
@@ -51,10 +53,11 @@ export default function EventConsole() {
       </div>
     </div>
     <nav className="console-tabs" aria-label="Event sections">
-      {TABS.map(t => <button key={t.id} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => choose(t.id)}>{t.label}{t.id === "updates" && ev.announcements?.length ? <small>{ev.announcements.length}</small> : null}</button>)}
+      {TABS.map(t => <button key={t.id} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => choose(t.id)}>{t.label}{t.id === "updates" && ev.announcements?.length ? <small>{ev.announcements.length}</small> : t.id === "speakers" && ev.guests?.length ? <small>{ev.guests.length}</small> : null}</button>)}
     </nav>
     {tab === "overview" && <Overview ev={ev} refresh={refresh} go={choose} />}
     {tab === "programme" && <ProgrammeTab ev={ev} refresh={refresh} />}
+    {tab === "speakers" && <SpeakersTab ev={ev} refresh={refresh} />}
     {tab === "details" && <DetailsTab ev={ev} refresh={refresh} />}
     {tab === "updates" && <UpdatesTab ev={ev} refresh={refresh} />}
     {tab === "extras" && <ExtrasTab ev={ev} refresh={refresh} />}
@@ -268,6 +271,54 @@ function UpdatesTab({ ev, refresh }: TabProps) {
         </div>
       </li>)}</ul> : <p className="empty">No updates yet. Use them for timing changes, room moves, reminders and links.</p>}
     </section>
+  </>;
+}
+
+// ---------- Speakers ----------
+function SpeakersTab({ ev, refresh }: TabProps) {
+  const [editing, setEditing] = useState<Guest | "new" | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const talks = sessionsFor(ev.slug);
+  const where = (id: string) => talks.filter(s => s.speakerIds.includes(id)).map(s => `${s.speakerRoles?.[id] ?? "Speaker"} · ${s.title}`);
+  const memberIds = [...new Set(talks.flatMap(s => s.speakerIds))].filter(id => !getSpeaker(id)?.guest);
+  const guests = ev.guests ?? [];
+  const remove = async (g: Guest) => {
+    const n = where(g.id).length;
+    if (!confirm(`Remove ${g.name}?${n ? ` They'll come off ${n} session${n > 1 ? "s" : ""}.` : ""}`)) return;
+    const r = await api(`/api/admin/events/${ev.slug}/guests/${g.id}`, { method: "DELETE" });
+    if (!r.ok) { setMsg({ ok: false, text: r.data.error ?? "Could not remove." }); return; }
+    setMsg({ ok: true, text: `${g.name} removed.` });
+    await refresh(true);
+  };
+  return <>
+    <section className="section">
+      <div className="section-head"><h2>Event speakers</h2><p>Speakers and panellists who don’t have an account. They exist for this event only; add them to sessions under Programme.</p></div>
+      {editing === "new"
+        ? <GuestForm slug={ev.slug} onCancel={() => setEditing(null)} onSaved={async g => { setEditing(null); setMsg({ ok: true, text: `${g.name} added. Put them on a session under Programme.` }); await refresh(true); }} />
+        : <button className="btn primary" onClick={() => { setEditing("new"); setMsg(null); }}>Add speaker</button>}
+      {msg && <p className={`status-msg${msg.ok ? "" : " error"}`} role="status">{msg.text}</p>}
+      {guests.length ? <ul className="list guest-list">{guests.map(g => editing !== "new" && editing?.id === g.id
+        ? <li key={g.id}><GuestForm slug={ev.slug} initial={g} onCancel={() => setEditing(null)} onSaved={async x => { setEditing(null); setMsg({ ok: true, text: `${x.name} saved.` }); await refresh(true); }} /></li>
+        : <li key={g.id} className="guest-row">
+          <Avatar speaker={getSpeaker(g.id) ?? { name: g.name, initials: "?", hue: 220 }} size={44} />
+          <div className="guest-body">
+            <strong>{g.name}</strong>
+            <small className="muted">{[g.title, g.organization].filter(Boolean).join(" · ") || "No title yet"}</small>
+            <small>{where(g.id).join(" — ") || <span className="muted">Not on a session yet</span>}</small>
+          </div>
+          <div className="org-links">
+            <button className="chip" onClick={() => { setEditing(g); setMsg(null); }}>Edit</button>
+            <button className="chip danger" onClick={() => remove(g)}>Remove</button>
+          </div>
+        </li>)}</ul> : editing !== "new" && <p className="empty">No event-only speakers yet.</p>}
+    </section>
+    {memberIds.length > 0 && <section className="section">
+      <div className="section-head"><h2>Member speakers</h2><p>Speakers with their own account. Edit their profile under Accounts.</p></div>
+      <ul className="list guest-list">{memberIds.map(id => { const sp = getSpeaker(id); if (!sp) return null; return <li key={id} className="guest-row">
+        <Avatar speaker={sp} size={44} />
+        <div className="guest-body"><strong>{sp.name}</strong><small className="muted">{[sp.role, sp.organization].filter(Boolean).join(" · ")}</small><small>{where(id).join(" — ")}</small></div>
+      </li>; })}</ul>
+    </section>}
   </>;
 }
 

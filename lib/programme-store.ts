@@ -4,7 +4,7 @@ import { appwriteEnabled, deleteFile, deleteRow, getRow, listRows, upsertRow, up
 import { listMembers, type Member } from "@/lib/auth/members";
 import { dayTabLabel, rangeLabel } from "@/lib/dates";
 import { listQuizRows, summaries, type QuizRow } from "@/lib/quiz-store";
-import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, type ExternalPlatform, type Programme, type SblEvent, type Session, type SessionStatus, type Slide, type Speaker, type Sponsor, type Resource, type Announcement } from "@/lib/data";
+import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, type ExternalPlatform, type Programme, type SblEvent, type Session, type SessionStatus, type Slide, type Speaker, type Sponsor, type Guest, type Resource, type Announcement } from "@/lib/data";
 
 /**
  * The organisers' programme, stored in Appwrite:
@@ -12,6 +12,7 @@ import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, ty
  *   sessions     (row id = session id)  event_slug, data: JSON of the session (no slides)
  *   slide_decks  (row id = session id)  pages: JSON [{f, w, h}], live, name
  *   members.profile                     speaker title / organisation / bio
+ *   events.data.guests                  event-only speakers (not members); headshots in "slides"
  * Slide page images live in the private storage bucket "slides".
  * Until the first event exists the sample programme is shown.
  */
@@ -60,6 +61,12 @@ export const speakerFromMember = (m: Member): Speaker => ({
   role: m.profile.title ?? "Speaker", organization: m.profile.organization ?? "", bio: m.profile.bio ?? "",
 });
 
+export const speakerFromGuest = (g: Guest): Speaker => ({
+  id: g.id, name: g.name, initials: initials(g.name), hue: hueFor(g.id),
+  role: g.title || "Speaker", organization: g.organization, bio: g.bio, guest: true,
+  ...(g.linkedin ? { linkedin: g.linkedin } : {}), ...(g.photo ? { photo: `/api/slides/${g.photo}` } : {}),
+});
+
 /** Build the programme from rows (pure; exported for tests). */
 export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRows: DeckRow[], members: Member[], quizRows: QuizRow[] = []): Programme {
   const liveDecks = new Map(deckRows.map(toDeck).filter(d => d.live && d.pages.length).map(d => [d.sessionId, d]));
@@ -74,16 +81,19 @@ export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRo
       .map(r => ({ ...parse<Omit<SblEvent, "slug">>(r.data, {} as Omit<SblEvent, "slug">), slug: r.$id }));
     const slugs = new Set(events.map(e => e.slug));
     const byId = new Map(members.filter(m => m.active).map(m => [m.id, m]));
+    const guestIds = new Map(events.map(e => [e.slug, new Set((e.guests ?? []).map(g => g.id))]));
     const sessions = sesRows
       .filter(r => slugs.has(r.event_slug))
       .map(r => {
         const d = parse<Partial<Session>>(r.data, {});
-        const speakerIds = (d.speakerIds ?? []).filter(id => byId.has(id));
+        const own = guestIds.get(r.event_slug);
+        const speakerIds = (d.speakerIds ?? []).filter(id => byId.has(id) || own?.has(id));
         return { ...d, id: r.$id, eventSlug: r.event_slug, speakerIds, slides: [] } as Session;
       })
       .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
     const used = new Set(sessions.flatMap(s => s.speakerIds));
-    const speakers = [...used].map(id => speakerFromMember(byId.get(id)!));
+    // Members who speak somewhere, plus every event's own guests (staff need unassigned ones too).
+    const speakers = [...[...used].filter(id => byId.has(id)).map(id => speakerFromMember(byId.get(id)!)), ...events.flatMap(e => (e.guests ?? []).map(speakerFromGuest))];
     p = { events, sessions: withDecks(sessions), speakers, quizzes: summaries(quizRows), sample: false };
   }
   const v = createHash("sha1").update(JSON.stringify(p)).digest("hex").slice(0, 12);
@@ -104,7 +114,7 @@ export async function loadProgramme(fresh = false): Promise<Programme> {
 
 /** Members don't see draft events (or their sessions and quizzes); organisers see everything. */
 export function forViewer(p: Programme, organiser: boolean): Programme {
-  if (organiser || p.sample || !p.events.some(e => e.published === false)) return p;
+  if (organiser || p.sample) return p;
   const events = p.events.filter(e => e.published !== false);
   const slugs = new Set(events.map(e => e.slug));
   const sessions = p.sessions.filter(s => slugs.has(s.eventSlug));
@@ -175,6 +185,11 @@ export function cleanEvent(b: Record<string, unknown>): Result<Omit<SblEvent, "s
     const url = httpsUrl(o.url);
     return [{ id: o.id, title: t, at: o.at, ...(str(o.body, 1000) ? { body: str(o.body, 1000) } : {}), ...(url ? { url } : {}), ...(o.pinned === true ? { pinned: true } : {}) }];
   });
+  const guests: Guest[] = [];
+  for (const x of (Array.isArray(b.guests) ? b.guests : []).slice(0, MAX_GUESTS)) {
+    const g = cleanGuest(x, typeof (x as Record<string, unknown>)?.id === "string" ? String((x as Record<string, unknown>).id) : "");
+    if (g.ok) guests.push(g.value);
+  }
   const opt = <T,>(k: string, v: T | undefined | "" | 0) => v ? { [k]: v } : {};
   return {
     ok: true,
@@ -194,8 +209,27 @@ export function cleanEvent(b: Record<string, unknown>): Result<Omit<SblEvent, "s
       ...opt("contactEmail", email.toLowerCase()), ...opt("contactPhone", phone),
       ...(rooms.length ? { rooms } : {}), ...(sponsors.length ? { sponsors } : {}), ...(resources.length ? { resources } : {}),
       ...(announcements.length ? { announcements } : {}),
+      ...(guests.length ? { guests } : {}),
     },
   };
+}
+
+export const MAX_GUESTS = 150;
+export const validGuestId = (id: unknown): id is string => typeof id === "string" && /^g[0-9a-f]{10}$/.test(id);
+const LINKEDIN = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/\S+$/i;
+
+/** One event-only speaker. */
+export function cleanGuest(x: unknown, id: string): Result<Guest> {
+  const o = (x ?? {}) as Record<string, unknown>;
+  if (!validGuestId(id)) return { ok: false, error: "Bad speaker id." };
+  const name = str(o.name, 80);
+  if (!name) return { ok: false, error: "Enter the speaker's name." };
+  const li = httpsUrl(o.linkedin);
+  if (li === null || (li && !LINKEDIN.test(li))) return { ok: false, error: "LinkedIn: paste the profile link (https://linkedin.com/in/…)." };
+  return { ok: true, value: {
+    id, name, title: str(o.title, 120), organization: str(o.organization, 120), bio: str(o.bio, 3000),
+    ...(li ? { linkedin: li } : {}), ...(validFileId(o.photo) ? { photo: o.photo } : {}),
+  } };
 }
 
 export function cleanSession(b: Record<string, unknown>, ev: SblEvent, memberIds: Set<string>): Result<Omit<Session, "id" | "slides">> {
@@ -207,7 +241,7 @@ export function cleanSession(b: Record<string, unknown>, ev: SblEvent, memberIds
   const delivery = oneOf<DeliveryMethod>(b.delivery, ["native", "external"], "native");
   const meetingUrl = str(b.meetingUrl, 500);
   if (delivery === "external" && !/^https:\/\/\S+$/.test(meetingUrl)) return { ok: false, error: "Enter the meeting link (https://…)." };
-  const speakerIds = [...new Set((Array.isArray(b.speakerIds) ? b.speakerIds : []).filter((x): x is string => typeof x === "string" && memberIds.has(x)))].slice(0, 20);
+  const speakerIds = [...new Set((Array.isArray(b.speakerIds) ? b.speakerIds : []).filter((x): x is string => typeof x === "string" && (memberIds.has(x) || Boolean(ev.guests?.some(g => g.id === x)))))].slice(0, 20);
   const rolesIn = (b.speakerRoles && typeof b.speakerRoles === "object" ? b.speakerRoles : {}) as Record<string, unknown>;
   const speakerRoles = Object.fromEntries(speakerIds.map(id => [id, str(rolesIn[id], 40) || "Speaker"]));
   return {
@@ -292,6 +326,49 @@ export async function deleteEvent(slug: string) {
   for (const s of sessions) await deleteSession(s.$id);
   await del("events", slug);
   invalidateProgramme();
+}
+
+// ---------- event-only speakers ----------
+/** Add (no id) or edit a guest speaker. With `sessionId`, also put them on that session's line-up. */
+export async function saveGuest(slug: string, b: Record<string, unknown>): Promise<Result<Guest>> {
+  const row = await get<EventRow>("events", slug);
+  if (!row) return { ok: false, error: "No such event." };
+  const stored = parse<Record<string, unknown>>(row.data, {});
+  const list = (Array.isArray(stored.guests) ? stored.guests : []) as Guest[];
+  const editing = typeof b.id === "string" && b.id ? b.id : null;
+  const before = editing ? list.find(g => g.id === editing) : undefined;
+  if (editing && !before) return { ok: false, error: "That speaker was removed." };
+  if (!editing && list.length >= MAX_GUESTS) return { ok: false, error: `At most ${MAX_GUESTS} speakers per event.` };
+  const g = cleanGuest(b, editing ?? "g" + randomBytes(5).toString("hex"));
+  if (!g.ok) return g;
+  const next = editing ? list.map(x => x.id === editing ? g.value : x) : [...list, g.value];
+  const c = cleanEvent({ ...stored, guests: next });
+  if (!c.ok) return c;
+  await put("events", slug, { data: JSON.stringify(c.value) });
+  if (before?.photo && before.photo !== g.value.photo) await dropFiles([before.photo]);
+  invalidateProgramme();
+  const sid = typeof b.sessionId === "string" ? b.sessionId : "";
+  if (sid) {
+    const s = await getRealSession(sid);
+    if (s && s.eventSlug === slug && !s.speakerIds.includes(g.value.id)) {
+      await updateSession(sid, { speakerIds: [...s.speakerIds, g.value.id], speakerRoles: { ...s.speakerRoles, [g.value.id]: str(b.role, 40) || (s.speakerIds.length ? "Panellist" : "Speaker") } });
+    }
+  }
+  return { ok: true, value: g.value };
+}
+
+/** Remove a guest speaker from the event (and so from its sessions) and delete their headshot. */
+export async function deleteGuest(slug: string, id: string): Promise<Result<null>> {
+  const row = await get<EventRow>("events", slug);
+  if (!row) return { ok: false, error: "No such event." };
+  const stored = parse<Record<string, unknown>>(row.data, {});
+  const list = (Array.isArray(stored.guests) ? stored.guests : []) as Guest[];
+  const gone = list.find(g => g.id === id);
+  if (!gone) return { ok: true, value: null };
+  await put("events", slug, { data: JSON.stringify({ ...stored, guests: list.filter(g => g.id !== id) }) });
+  if (gone.photo) await dropFiles([gone.photo]);
+  invalidateProgramme();
+  return { ok: true, value: null };
 }
 
 async function eventFor(slug: string): Promise<SblEvent | null> {

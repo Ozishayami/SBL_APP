@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { fmtTime, getEvent, getSession, sampleSegments, speakers, speakersFor } from "@/lib/data";
+import { fmtTime, getEvent, getSession, isSampleProgramme, sampleSegments, speakers, speakersFor } from "@/lib/data";
 import { detectedSpeakers, type Assignment, type SpeakerLabels } from "@/lib/transcript/labels";
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { Avatar } from "@/components/ui";
 import { ChevronLeft } from "@/components/icons";
 import { realRecordings, resolveTrack, usePlayer } from "@/components/player";
 import { useTrackTranscript } from "@/components/transcript-source";
+import { useProgramme } from "@/components/programme";
+import { GuestForm } from "@/components/guest-form";
 
 /**
  * Organiser: name detected voices and fix individual segments.
@@ -21,6 +23,8 @@ export default function SpeakerLabelsPage() {
   const { labels: remote, setLabels: setRemote, persistent } = useSpeakerLabels(id);
   const [draft, setDraft] = useState<SpeakerLabels | null>(null);
   const [status, setStatus] = useState<{ kind: "idle" | "saving" | "saved" | "error"; msg?: string }>({ kind: "idle" });
+  const [adding, setAdding] = useState<string | null>(null); // "v:<index>" or "s:<segment id>"
+  const { refresh } = useProgramme();
 
   const labels = draft ?? remote;
   const dirty = draft !== null;
@@ -36,7 +40,9 @@ export default function SpeakerLabelsPage() {
   if (!session) return <main className="page"><p className="empty">Unknown session.</p></main>;
   const event = getEvent(session.eventSlug)!;
   const sessionPeople = speakersFor(session);
-  const others = speakers.filter(s => !session.speakerIds.includes(s.id));
+  const eventGuests = speakers.filter(s => s.guest && event.guests?.some(g => g.id === s.id) && !session.speakerIds.includes(s.id));
+  const others = [...eventGuests, ...speakers.filter(s => !s.guest && !session.speakerIds.includes(s.id))];
+  const canAdd = !isSampleProgramme;
 
   const edit = (fn: (l: SpeakerLabels) => void) => {
     const next = structuredClone(labels);
@@ -46,6 +52,9 @@ export default function SpeakerLabelsPage() {
   };
   const setSpeaker = (index: number | null, a: Assignment | null) => edit(l => { const k = String(index); if (a) l.speakers[k] = a; else delete l.speakers[k]; });
   const setSegment = (segId: string, a: Assignment | null) => edit(l => { if (a) l.segments[segId] = a; else delete l.segments[segId]; });
+  const addForm = (key: string, assign: (a: Assignment) => void) => adding === key && <GuestForm compact slug={event.slug} sessionId={session.id}
+    onCancel={() => setAdding(null)}
+    onSaved={async g => { await refresh(true); assign({ presenterId: g.id }); setAdding(null); }} />;
 
   const save = async () => {
     setStatus({ kind: "saving" });
@@ -74,7 +83,7 @@ export default function SpeakerLabelsPage() {
     {!persistent && <p className="warn-note">Labels are kept in server memory only and reset when the app redeploys. Set the Appwrite keys to keep them.</p>}
 
     <section className="section">
-      <div className="section-head"><h2>Detected voices</h2><p>The transcript tells voices apart but not who they are. Name each one.</p></div>
+      <div className="section-head"><h2>Detected voices</h2><p>The transcript tells voices apart but not who they are. Pick a speaker, type a name, or add someone new to this event.</p></div>
       <ul className="voice-list">
         {detected.map(d => {
           const current = d.index === null ? undefined : labels.speakers[String(d.index)];
@@ -84,7 +93,9 @@ export default function SpeakerLabelsPage() {
               <small>first at {fmtTime(d.first)} · {d.words} words</small>
             </div>
             <p className="voice-quote">“{d.quote}…”</p>
-            <AssignmentPicker value={current} onChange={a => setSpeaker(d.index, a)} sessionPeople={sessionPeople} others={others} />
+            <AssignmentPicker value={current} onChange={a => setSpeaker(d.index, a)} sessionPeople={sessionPeople} others={others}
+              onAdd={canAdd ? () => setAdding(`v:${d.index}`) : undefined} />
+            {addForm(`v:${d.index}`, a => setSpeaker(d.index, a))}
           </li>;
         })}
       </ul>
@@ -104,7 +115,9 @@ export default function SpeakerLabelsPage() {
               <time>{fmtTime(seg.start)}</time>
             </div>
             <p>{seg.words.map(w => w.text).join(" ")}</p>
-            <AssignmentPicker compact value={override} onChange={a => setSegment(seg.id, a)} sessionPeople={sessionPeople} others={others} emptyLabel="Use voice name" />
+            <AssignmentPicker compact value={override} onChange={a => setSegment(seg.id, a)} sessionPeople={sessionPeople} others={others} emptyLabel="Use voice name"
+              onAdd={canAdd ? () => setAdding(`s:${seg.id}`) : undefined} />
+            {addForm(`s:${seg.id}`, a => setSegment(seg.id, a))}
           </li>;
         })}
       </ol>
@@ -118,11 +131,12 @@ export default function SpeakerLabelsPage() {
   </main>;
 }
 
-function AssignmentPicker({ value, onChange, sessionPeople, others, compact, emptyLabel = "Not named" }: {
+function AssignmentPicker({ value, onChange, onAdd, sessionPeople, others, compact, emptyLabel = "Not named" }: {
+  onAdd?: () => void;
   value: Assignment | undefined;
   onChange: (a: Assignment | null) => void;
   sessionPeople: { id: string; name: string }[];
-  others: { id: string; name: string }[];
+  others: { id: string; name: string; guest?: boolean }[];
   compact?: boolean;
   emptyLabel?: string;
 }) {
@@ -133,13 +147,15 @@ function AssignmentPicker({ value, onChange, sessionPeople, others, compact, emp
     <select value={selected} aria-label="Who is speaking" onChange={e => {
       const v = e.target.value;
       if (!v) onChange(null);
+      else if (v === "new") onAdd?.();
       else if (v === "custom") onChange({ name: custom || "Audience member" });
       else onChange({ presenterId: v.slice(2) });
     }}>
       <option value="">{emptyLabel}</option>
       {sessionPeople.length > 0 && <optgroup label="This session">{sessionPeople.map(s => <option key={s.id} value={`p:${s.id}`}>{s.name}</option>)}</optgroup>}
-      <optgroup label="Other presenters">{others.map(s => <option key={s.id} value={`p:${s.id}`}>{s.name}</option>)}</optgroup>
-      <option value="custom">Someone else (type a name)…</option>
+      {others.length > 0 && <optgroup label="Other speakers">{others.map(s => <option key={s.id} value={`p:${s.id}`}>{s.name}</option>)}</optgroup>}
+      {onAdd && <option value="new">Add a new speaker (photo, title, bio)…</option>}
+      <option value="custom">Just type a name…</option>
     </select>
     {selected === "custom" && <input value={custom} maxLength={80} placeholder="e.g. Audience member" aria-label="Speaker name"
       onChange={e => setCustom(e.target.value)} onBlur={() => onChange({ name: custom.trim() || "Audience member" })} />}

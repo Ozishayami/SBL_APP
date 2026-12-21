@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { SblEvent, Session } from "@/lib/data";
+import type { Guest, SblEvent, Session } from "@/lib/data";
 import { api } from "@/components/interact";
 import { rangeLabel } from "@/lib/dates";
 
@@ -86,12 +87,12 @@ export const blankSession = (): SessionInput => ({ title: "", topic: "", descrip
 
 type MemberLite = { id: string; name: string; username: string; active: boolean; role?: string; profile?: { title?: string; organization?: string } };
 
-export function SessionForm({ value, onChange, days, rooms = [] }: { value: SessionInput; onChange: (v: SessionInput) => void; days: SblEvent["days"]; rooms?: string[] }) {
+export function SessionForm({ value, onChange, days, rooms = [], guests = [], consoleHref }: { value: SessionInput; onChange: (v: SessionInput) => void; days: SblEvent["days"]; rooms?: string[]; guests?: Guest[]; consoleHref?: string }) {
   const set = <K extends keyof SessionInput>(k: K, v: SessionInput[K]) => onChange({ ...value, [k]: v });
   const [members, setMembers] = useState<MemberLite[]>([]);
   const [pick, setPick] = useState("");
   useEffect(() => { api<{ members: MemberLite[] }>("/api/admin/members").then(r => { if (r.ok) setMembers(r.data.members.filter(m => m.active && m.role !== "organiser")); }); }, []);
-  const byId = new Map(members.map(m => [m.id, m]));
+  const byId = new Map<string, { name: string }>([...members.map(m => [m.id, m] as const), ...guests.map(g => [g.id, g] as const)]);
   const add = (id: string) => {
     if (!id || value.speakerIds.includes(id)) return;
     onChange({ ...value, speakerIds: [...value.speakerIds, id], speakerRoles: { ...value.speakerRoles, [id]: value.speakerIds.length ? "Panellist" : "Speaker" } });
@@ -138,10 +139,11 @@ export function SessionForm({ value, onChange, days, rooms = [] }: { value: Sess
       </li>)}</ul>
       <datalist id="speaker-roles"><option value="Speaker" /><option value="Keynote speaker" /><option value="Panellist" /><option value="Moderator" /><option value="Workshop lead" /></datalist>
       <select value={pick} onChange={e => add(e.target.value)} aria-label="Add a speaker">
-        <option value="">Add a member as speaker…</option>
-        {members.filter(m => !value.speakerIds.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}{m.profile?.organization ? ` · ${m.profile.organization}` : ` (${m.username})`}</option>)}
+        <option value="">Add a speaker…</option>
+        {guests.some(g => !value.speakerIds.includes(g.id)) && <optgroup label="Event speakers">{guests.filter(g => !value.speakerIds.includes(g.id)).map(g => <option key={g.id} value={g.id}>{g.name}{g.organization ? ` · ${g.organization}` : ""}</option>)}</optgroup>}
+        <optgroup label="Members">{members.filter(m => !value.speakerIds.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}{m.profile?.organization ? ` · ${m.profile.organization}` : ` (${m.username})`}</option>)}</optgroup>
       </select>
-      <small className="muted">Speakers can upload and present their slides from their own account. Edit their title and bio under Members → Speaker profile.</small>
+      <small className="muted">Someone without an account? Add them under {consoleHref ? <Link href={consoleHref}>Speakers</Link> : "the event’s Speakers tab"} first. Members can upload and present their own slides; for event speakers, staff upload the slides.</small>
     </div>
   </>;
 }

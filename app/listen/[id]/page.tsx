@@ -73,7 +73,8 @@ export default function PlayerPage() {
       <button className="round-btn ghost" aria-label="More options"><MoreIcon /></button>
     </header>
 
-    <div className="seg" role="tablist">
+    <div className="seg" role="tablist" style={{ "--i": view === "slides" && slides.length ? 1 : 0 } as React.CSSProperties}>
+      <i className="glider" aria-hidden />
       <button role="tab" aria-selected={view === "cover"} className={view === "cover" ? "on" : ""} onClick={() => setView("cover")}>Session</button>
       <button role="tab" aria-selected={view === "slides"} className={view === "slides" ? "on" : ""} onClick={() => setView("slides")} disabled={!slides.length}>Slides{slides.length ? ` · ${slides.length}` : ""}</button>
     </div>

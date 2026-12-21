@@ -31,7 +31,8 @@ export default function ProfilePage() {
 
   return <main className="page">
     <header className="page-top"><h1>Profile</h1></header>
-    <div className="seg profile-seg" role="tablist">
+    <div className="seg profile-seg" role="tablist" style={{ "--i": tab === "bookmarks" ? 1 : 0 } as React.CSSProperties}>
+      <i className="glider" aria-hidden />
       <button role="tab" aria-selected={tab === "profile"} className={tab === "profile" ? "on" : ""} onClick={() => choose("profile")}>Profile</button>
       <button role="tab" aria-selected={tab === "bookmarks"} className={tab === "bookmarks" ? "on" : ""} onClick={() => choose("bookmarks")}>Bookmarks{list.length ? ` · ${list.length}` : ""}</button>
     </div>

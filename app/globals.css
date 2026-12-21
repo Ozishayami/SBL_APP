@@ -102,7 +102,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 
 .tabbar { height: var(--nav-h); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--glass); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); border-radius: 34px; padding: 6px; }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; border-radius: 28px; transition: color .2s, background .2s; }
-.tab.active { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.tab.active { color: var(--text); }
 
 /* ---------- Mini player ---------- */
 .mini { position: relative; display: flex; align-items: center; gap: 10px; height: var(--mini-h); margin-bottom: 8px; padding: 0 10px 0 10px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); border-radius: 18px; overflow: hidden; animation: rise .35s var(--ease); }
@@ -205,7 +205,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .player-top-title strong { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 12px; padding: 3px; margin: 10px auto 20px; max-width: 260px; }
 .seg button { height: 32px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--text-2); }
-.seg button.on { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
+.seg button.on { color: var(--text); }
 .artwork { --text: #ffffff; --text-2: rgba(255,255,255,.8); --muted: rgba(255,255,255,.62); --line-soft: rgba(255,255,255,.12); color: var(--text); position: relative; aspect-ratio: 1; max-width: 300px; margin: 0 auto; border-radius: 28px; display: grid; place-items: center; background: linear-gradient(160deg, hsl(var(--hue) 55% 30%), hsl(var(--hue) 60% 12%)); box-shadow: 0 30px 60px rgba(12,18,48,.35), inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent); }
 .art-live { position: absolute; top: 16px; left: 16px; display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; background: rgba(0,0,0,.45); padding: 5px 9px; border-radius: 8px; }
 .slide-stage { max-width: 420px; margin: 0 auto; }
@@ -1165,6 +1165,21 @@ a.sponsor { color: var(--text); }
 .ops-list .org-links { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 699px) { .ops-list .org-links { flex-basis: 100%; padding-left: 20px; } }
 
+/* ---------- Gliding selection (tab bar and segmented controls) ---------- */
+.tabbar, .seg { position: relative; isolation: isolate; }
+.tabbar > .tab, .seg > button { position: relative; z-index: 1; }
+.glider { position: absolute; z-index: 0; pointer-events: none; top: var(--pad); bottom: var(--pad); left: var(--pad);
+  width: calc((100% - 2 * var(--pad)) / var(--n)); border-radius: var(--r);
+  background: color-mix(in srgb, var(--text) var(--tint), transparent);
+  transform: translateX(calc(max(var(--i, 0), 0) * 100%)); opacity: 1;
+  transition: transform .42s cubic-bezier(.34, 1.36, .64, 1), opacity .2s; }
+.tabbar > .glider { --pad: 6px; --n: 4; --r: 28px; --tint: 8%; }
+.seg > .glider { --pad: 3px; --n: 2; --r: 9px; --tint: 12%; }
+.tabbar.none > .glider { opacity: 0; }
+.tab svg { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.tab.active svg { transform: translateY(-1px) scale(1.08); }
+.tab:active svg, .seg button:active { transform: scale(.92); }
+.seg button { transition: color .25s, transform .15s; }
 /* ---------- Event-only speakers ---------- */
 .avatar.photo { object-fit: cover; display: block; background: var(--surface); }
 .guest-form { margin-top: 12px; }

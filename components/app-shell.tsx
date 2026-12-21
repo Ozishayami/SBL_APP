@@ -21,12 +21,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     || path === "/signin" || path === "/welcome" || path === "/onboarding" || /^\/sessions\/[^/]+\/qa$/.test(path);
   const { track } = usePlayer();
   const wide = path.startsWith("/organiser/quiz/") || path.startsWith("/display/"); // projector screen
-  const admin = path.startsWith("/organiser") && !wide; // staff console: full width, desktop-first
+  const admin = path.startsWith("/organiser") && !wide;
+  const tabIndex = TABS.findIndex(({ href }) => href === "/" ? path === "/" : path.startsWith(href)); // staff console: full width, desktop-first
   return <div className={`shell ${track && !immersive ? "has-mini" : ""}${wide ? " wide" : ""}${admin ? " admin-shell" : ""}`}>
     <div className="screen">{children}</div>
     {!immersive && <div className="dock">
       <MiniPlayer />
-      <nav className="tabbar" aria-label="Main">
+      <nav className={tabIndex < 0 ? "tabbar none" : "tabbar"} aria-label="Main" style={{ "--i": tabIndex } as React.CSSProperties}>
+        <i className="glider" aria-hidden />
         {TABS.map(({ href, label, Icon }) => {
           const active = href === "/" ? path === "/" : path.startsWith(href);
           return <Link key={href} href={href} className={active ? "tab active" : "tab"} aria-current={active ? "page" : undefined}>

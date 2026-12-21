@@ -26,7 +26,10 @@
   --warn: #8a5600;
   --hl: rgba(255, 196, 0, .34);
   --hl-on: rgba(255, 186, 0, .6);
-  --glass: rgba(255, 255, 255, .86);
+  --glass: rgba(255, 255, 255, .6);
+  --glass-line: rgba(12, 18, 48, .08);
+  --glass-edge: rgba(255, 255, 255, .75);
+  --glass-shadow: 0 8px 28px rgba(12, 18, 48, .12);
   --shadow: 0 8px 30px rgba(12, 18, 48, .12);
   --radius: 16px;
   --radius-sm: 10px;
@@ -60,7 +63,10 @@
     --warn: #ffb340;
     --hl: rgba(255, 214, 10, .26);
     --hl-on: rgba(255, 214, 10, .46);
-    --glass: rgba(24, 26, 34, .9);
+    --glass: rgba(34, 37, 48, .55);
+    --glass-line: rgba(255, 255, 255, .09);
+    --glass-edge: rgba(255, 255, 255, .14);
+    --glass-shadow: 0 10px 30px rgba(0, 0, 0, .45);
     --shadow: 0 10px 34px rgba(0, 0, 0, .5);
   }
 }
@@ -92,7 +98,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 
 .dock { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; padding: 0 14px calc(12px + var(--safe-b)); z-index: 20; pointer-events: none; }
 .dock > * { pointer-events: auto; }
-.dock::before { content: ""; position: absolute; inset: -30px 0 0; background: linear-gradient(to bottom, transparent, var(--bg) 55%); z-index: -1; pointer-events: none; }
+.dock::before { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 70%, transparent)); z-index: -1; pointer-events: none; }
 
 .tabbar { height: var(--nav-h); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--glass); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); border-radius: 34px; padding: 6px; }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; border-radius: 28px; transition: color .2s, background .2s; }
@@ -880,3 +886,21 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .ob-avatar { width: 72px; height: 72px; font-size: 25px; background: var(--primary); color: var(--primary-ink); }
 .ob-actions { display: grid; gap: 4px; margin-top: 18px; }
 .ob-actions .btn.block { margin-top: 6px; }
+
+/* ---------- Glass: floating controls are frosted and see-through ---------- */
+.tabbar, .mini, .tx-dock, .save-bar, .hl-bar, .d-controls, .sticky-save, .round-btn:not(.ghost), .slide-follow, .art-follow {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+}
+.round-btn:not(.ghost), .slide-follow { box-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 10px rgba(12, 18, 48, .08); }
+.slide-follow.on { background: color-mix(in srgb, var(--accent) 22%, var(--glass)); }
+/* No blur support, or the device asks for less transparency: solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tabbar, .mini, .tx-dock, .save-bar, .hl-bar, .d-controls, .sticky-save, .round-btn:not(.ghost), .slide-follow, .art-follow { background: var(--surface-2); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar, .mini, .tx-dock, .save-bar, .hl-bar, .d-controls, .sticky-save, .round-btn:not(.ghost), .slide-follow, .art-follow { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

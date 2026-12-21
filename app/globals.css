@@ -1180,3 +1180,15 @@ a.sponsor { color: var(--text); }
 .tab.active svg { transform: translateY(-1px) scale(1.08); }
 .tab:active svg, .seg button:active { transform: scale(.92); }
 .seg button { transition: color .25s, transform .15s; }
+/* ---------- Event-only speakers ---------- */
+.avatar.photo { object-fit: cover; display: block; background: var(--surface); }
+.guest-form { margin-top: 12px; }
+.guest-form.compact { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.guest-photo { display: flex; align-items: center; gap: 14px; }
+.guest-photo > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.guest-lineup { align-items: end; }
+.guest-list { margin-top: 12px; }
+.guest-row { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.guest-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.guest-body small { font-size: 13px; overflow-wrap: anywhere; }
+.guest-row .org-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }

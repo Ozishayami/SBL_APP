@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEvent, sessions, speakers, getSpeaker } from "@/lib/data";
+import { getEvent, getSpeaker, isSampleProgramme, sessions } from "@/lib/data";
 import { loadProgramme } from "@/lib/programme-store";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, LinkedInIcon } from "@/components/icons";
@@ -18,9 +18,9 @@ export default async function SpeakerPage({ params }: { params: Promise<{ id: st
       <h2>{sp.name}</h2>
       <p>{sp.role}</p>
       <p className="muted small">{sp.organization}</p>
-      <div className="hero-actions"><button className="btn"><LinkedInIcon size={16} />LinkedIn</button></div>
+      {sp.linkedin && <div className="hero-actions"><a className="btn" href={sp.linkedin} target="_blank" rel="noopener noreferrer"><LinkedInIcon size={16} />LinkedIn</a></div>}
     </section>
-    <section className="section"><SectionHeader title="Biography" /><p className="body-text">{sp.bio}</p></section>
+    {sp.bio && <section className="section"><SectionHeader title="Biography" /><p className="body-text">{sp.bio}</p></section>}
     <section className="section">
       <SectionHeader title="Sessions" />
       <ul className="list">{theirs.map(s => {
@@ -31,6 +31,6 @@ export default async function SpeakerPage({ params }: { params: Promise<{ id: st
         </Link></li>;
       })}</ul>
     </section>
-    <SampleNote />
+    {isSampleProgramme && <SampleNote />}
   </main>;
 }

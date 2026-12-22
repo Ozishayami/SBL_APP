@@ -32,6 +32,8 @@ describe("live captions", () => {
     expect(await applyCaptionEvents("s2", [{ op: "insert", segment: { id: 5 } as never }])).toBe(0);
     expect((await captionsSince("s2", 0)).segments).toEqual([]);
     await clearCaptions("s1");
-    expect((await captionsSince("s1", 0)).segments).toEqual([]);
+    expect(await captionsSince("s1", 0)).toMatchObject({ segments: [], deleted: ["*"] }); // open screens drop the old text
+    await applyCaptionEvents("s1", [{ op: "insert", segment: seg("c", 0, "Really starting") }]);
+    expect((await captionsSince("s1", 0)).segments.map(s => s.id)).toEqual(["c"]);
   });
 });

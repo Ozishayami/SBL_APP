@@ -22,6 +22,7 @@ export function useLiveCaptions(sessionId: string | undefined) {
       const d = await r.json() as { segments: Segment[]; deleted: string[]; now: number };
       since.current = d.now;
       if (!d.segments.length && !d.deleted.length) return;
+      if (d.deleted.includes("*")) map.current.clear(); // cleared by an organiser; what follows is newer
       for (const s of d.segments) map.current.set(s.id, s);
       for (const id of d.deleted) map.current.delete(id);
       setSegments([...map.current.values()].sort((a, b) => a.start - b.start));

@@ -62,7 +62,11 @@ export async function captionsSince(sessionId: string, since: number): Promise<C
   return out;
 }
 
+/** In `deleted`, means "drop everything you have": members already reading when captions are cleared. */
+export const CLEARED = "*";
+
 export async function clearCaptions(sessionId: string) {
-  if (!appwriteEnabled()) { mem.delete(sessionId); return; }
+  if (!appwriteEnabled()) { mem.set(sessionId, new Map([[CLEARED, { seg: null, at: tick() }]])); return; }
   await deleteRows("live_captions", [Q.equal("session_id", sessionId)]);
+  await upsertRow("live_captions", rowId("cap", sessionId, CLEARED), { session_id: sessionId, updated_ms: tick(), deleted: true, data: JSON.stringify({ id: CLEARED }) });
 }

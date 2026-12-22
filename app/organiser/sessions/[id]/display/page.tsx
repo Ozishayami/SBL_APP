@@ -15,7 +15,7 @@ export default function ScreenRemote() {
   const quiz = quizForSession(session.id);
   const slides = session.slides;
   const mode = state?.mode ?? "slides";
-  const slide = state?.slide ?? 0;
+  const slide = Math.min(state?.slide ?? 0, Math.max(0, slides.length - 1)); // the deck may have been replaced by a shorter one
 
   return <main className="page organiser remote">
     <header className="page-top compact"><Link href={session ? `/organiser/programme/${session.eventSlug}/sessions/${session.id}` : "/organiser/events"} className="round-btn" aria-label="Back to session"><ChevronLeft /></Link></header>

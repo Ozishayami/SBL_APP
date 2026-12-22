@@ -35,7 +35,7 @@ export default function PlayerPage() {
   const hl = useHighlights();
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2500); return () => clearTimeout(t); }, [toast]);
-  const [slide, setSlide] = useState(0);
+  const [slideWanted, setSlide] = useState(0);
   const [follow, setFollow] = useState(true); // live: follow the slide on the venue screen
 
   // Uploaded recordings arrive a moment after the page opens: attach the player once they do.
@@ -74,6 +74,7 @@ export default function PlayerPage() {
   const event = getEvent(track.session.eventSlug)!;
   const people = speakersFor(track.session);
   const slides = track.session.slides;
+  const slide = Math.min(slideWanted, Math.max(0, slides.length - 1)); // the deck may have been replaced by a shorter one
   const quiz = live ? quizForSession(track.session.id) : undefined;
   const pct = track.duration ? Math.min(100, (p.position / track.duration) * 100) : 0;
   const paras = toParagraphs(labelled.segments);

@@ -9,7 +9,7 @@ import { DeepgramLiveMapper, deepgramBrowserUrl } from "@/lib/transcript/deepgra
 import { toParagraphs, plainText, type Segment, type TranscriptEvent } from "@/lib/transcript/model";
 import { ChevronLeft } from "@/components/icons";
 
-type Status = "idle" | "starting" | "live" | "reconnecting" | "error";
+type Status = "idle" | "starting" | "live" | "reconnecting" | "stopping" | "error";
 
 /**
  * Venue captions: open on a laptop connected to the sound desk. The browser
@@ -56,6 +56,7 @@ export default function CaptionsPage() {
     const segs = new Map<string, Segment>();
     let queue: TranscriptEvent[] = [];
     let stopped = false;
+    let everLive = false;
     let ws: WebSocket | null = null;
     let rec: MediaRecorder | null = null;
     let keepAlive: ReturnType<typeof setInterval> | undefined;
@@ -71,10 +72,17 @@ export default function CaptionsPage() {
     const connect = async () => {
       if (stopped) return;
       const t = await api<{ token: string }>("/api/admin/captions/token", { method: "POST" });
-      if (!t.ok) { setStatus("error"); setError(t.data.error ?? "Could not start captions."); cleanup(); return; }
+      if (stopped) return; // stopped while the token was on its way
+      if (!t.ok) {
+        // Mid-session the venue network may be down for a while: keep trying. (Refusals such as 403 won't change.)
+        if (everLive && (t.status === 0 || t.status === 429 || t.status >= 500)) { setTimeout(connect, 3000); return; }
+        setStatus("error"); setError(t.data.error ?? "Could not start captions."); cleanup(); return;
+      }
       const mapper = new DeepgramLiveMapper((Date.now() - startedAt) / 1000, `L${Date.now().toString(36)}`);
       ws = new WebSocket(deepgramBrowserUrl(), ["bearer", t.data.token]);
       ws.onopen = () => {
+        if (stopped) { ws?.close(); return; }
+        everLive = true;
         setStatus("live");
         const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(m => MediaRecorder.isTypeSupported(m));
         rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
@@ -96,21 +104,34 @@ export default function CaptionsPage() {
         if (rec?.state === "recording") rec.stop();
         clearInterval(keepAlive);
         if (!stopped) { setStatus("reconnecting"); setTimeout(connect, 1500); } // new recorder = new file header
+        else finished();
       };
       ws.onerror = () => { /* onclose follows */ };
     };
 
+    let finished = () => { flush(); };
     const cleanup = () => {
       stopped = true;
       clearInterval(meter); clearInterval(flusher); clearInterval(keepAlive);
-      if (rec?.state === "recording") rec.stop();
-      if (ws && ws.readyState <= WebSocket.OPEN) { try { ws.send(JSON.stringify({ type: "CloseStream" })); } catch { /* closed */ } ws.close(); }
+      const s = ws;
+      if (s?.readyState === WebSocket.OPEN) {
+        // Send the last bit of audio, then let Deepgram return the last words; it closes the connection itself.
+        const end = () => { if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify({ type: "CloseStream" })); };
+        if (rec?.state === "recording") { rec.onstop = end; rec.stop(); } else end();
+        setTimeout(() => s.close(), 4000);
+      } else s?.close();
       stream.getTracks().forEach(t => t.stop());
       ac.close().catch(() => {});
       flush();
       setLevel(0);
     };
-    run.current = { stop: () => { cleanup(); setStatus("idle"); } };
+    run.current = { stop: () => {
+      if (stopped) return;
+      const open = ws?.readyState === WebSocket.OPEN;
+      if (open) finished = () => { finished = () => {}; flush().then(() => setStatus("idle")); };
+      setStatus(open ? "stopping" : "idle");
+      cleanup();
+    } };
     connect();
   };
 
@@ -120,7 +141,7 @@ export default function CaptionsPage() {
     setPreview([]);
   };
 
-  const running = status === "live" || status === "starting" || status === "reconnecting";
+  const running = status === "live" || status === "starting" || status === "reconnecting" || status === "stopping";
   const paras = toParagraphs(preview, { bySpeaker: false });
 
   return <main className="page organiser captions-page">
@@ -139,9 +160,9 @@ export default function CaptionsPage() {
       <div className="level" aria-label="Input level"><i style={{ width: `${Math.min(100, level * 140)}%` }} /></div>
       <div className="form-actions">
         {running
-          ? <button className="btn" onClick={() => run.current?.stop()}>Stop captions</button>
+          ? <button className="btn" disabled={status === "stopping"} onClick={() => run.current?.stop()}>{status === "stopping" ? "Finishing…" : "Stop captions"}</button>
           : <button className="btn primary" onClick={start}>Start captions</button>}
-        <span className={`cap-status ${status}`}>{status === "live" ? "● Live" : status === "starting" ? "Starting…" : status === "reconnecting" ? "Reconnecting…" : status === "error" ? "Stopped" : "Off"}</span>
+        <span className={`cap-status ${status}`}>{status === "live" ? "● Live" : status === "starting" ? "Starting…" : status === "reconnecting" ? "Reconnecting…" : status === "stopping" ? "Sending the last words…" : status === "error" ? "Stopped" : "Off"}</span>
         <span className="spacer" />
         <button className="btn danger" onClick={clear} disabled={running}>Clear captions</button>
       </div>

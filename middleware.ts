@@ -97,5 +97,5 @@ async function recheck(s: Session): Promise<Session | null | "unavailable"> {
 
 export const config = {
   // Everything except Next internals and static files in /public.
-  matcher: ["/((?!_next/|favicon\\.ico|icon|apple-icon|brand/|icons/|manifest\\.webmanifest|sw\\.js|offline\\.html).*)"],
+  matcher: ["/((?!_next/|favicon\\.ico|icon|apple-icon|brand/|icons/|robots\\.txt|manifest\\.webmanifest|sw\\.js|offline\\.html).*)"],
 };

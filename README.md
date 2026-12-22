@@ -76,11 +76,11 @@ Not yet: live captions during the broadcast need the live worker (`scripts/live-
 
 All transcript code goes through a provider-independent model (`lib/transcript/model.ts`): words with timings and speaker index, grouped into segments, sent live as JSON Lines events (`insert` / `update` / `delete` / `end`). Deepgram is one adapter (`lib/transcript/deepgram.ts`); another provider only needs a new adapter.
 
-- **Recordings:** `POST /api/transcripts` with `{ "url": "https://…" }` and a signed-in organiser session (or `Authorization: Bearer <ADMIN_TOKEN>` for scripts) returns segments, paragraphs and WebVTT subtitles. Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
+- **Recordings:** transcribed on the server when Mux's audio is ready and read only inside the app. There is no export: only event links can be shared. Members can copy or highlight up to 250 words at a time, and an account can open 20 different transcripts an hour and 60 a day (`lib/reading-limit.ts`). Mux recordings are set to generate an `audio.m4a` file for this (`audioRenditionUrl`).
 - **Live:** `npm run transcribe:live -- --input <source> --out transcript.jsonl` runs at the venue next to the encoder. ffmpeg reads the sound-desk input (or a file/stream), Deepgram streams back results, and the script writes JSONL events (an offline tool).
 - **Live captions in the app:** an organiser opens **Organiser → session → Captions** on a laptop at the venue (sound-desk feed or a microphone near the speakers) and presses Start. The browser gets a 60-second Deepgram token from `/api/admin/captions/token`, streams the audio straight to Deepgram, and posts the results to `/api/sessions/{id}/captions` (stored in `live_captions`). Members' player and transcript screens poll every 1.5 s, so captions appear about 1–2 s after the words are spoken. It reconnects by itself if the connection drops; **Clear captions** removes a sound check.
 - **Key role:** browser tokens need a Deepgram key with the **Member** role or higher. A Default-role key gets 403 "Insufficient permissions" and the Captions page says so.
-- **Transcript screen:** reads the same model; live captions show draft words in italics until final; search; tap a word to seek; download `.vtt` subtitles.
+- **Transcript screen:** reads the same model; live captions show draft words in italics until final; search; tap a word to seek.
 - **Tests:** `npm test` (includes a real Deepgram response as a fixture).
 
 Vercel env (server only): `DEEPGRAM_API_KEY`.
@@ -92,7 +92,7 @@ Verified: pre-recorded transcription and the protected route against the real De
 Deepgram only tells voices apart ("speaker 0, 1, 2"). Organisers name them at `/organiser` → a session → **Speakers**:
 - **Detected voices:** assign each voice to a presenter or type a name (e.g. "Audience member"). Two voices assigned to the same person merge into one.
 - **Transcript:** fix a single passage that was attributed to the wrong voice.
-- Saving needs an organiser sign-in. Attendee transcript screens pick up changes within ~10 s while live; subtitle exports use the names.
+- Saving needs an organiser sign-in. Attendee transcript screens pick up changes within ~10 s while live.
 - Unnamed voices show as "Speaker N · Unconfirmed"; names are never guessed from presenter order.
 
 API: `GET /api/sessions/:id/speakers` (public), `PUT /api/sessions/:id/speakers` (organiser). Logic in `lib/transcript/labels.ts`.

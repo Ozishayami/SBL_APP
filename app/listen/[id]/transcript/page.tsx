@@ -6,22 +6,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP } from "@/lib/data";
 import { useLiveCaptions } from "@/components/live-captions";
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
-import { findPhrase, toParagraphs, toWebVTT } from "@/lib/transcript/model";
+import { findPhrase, toParagraphs } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
 import { resolveTrack, usePlayer } from "@/components/player";
 import { useTrackTranscript } from "@/components/transcript-source";
 import { Avatar } from "@/components/ui";
 import { useHighlights } from "@/components/bookmarks";
-import { saveFile } from "@/lib/native";
+import { MAX_QUOTE_WORDS, quote } from "@/lib/quote";
 import { highlightAt } from "@/lib/bookmarks";
-import { ChevronDown, ChevronLeft, ChevronRight, PauseIcon, PlayIcon, SearchIcon, ShareIcon, XIcon } from "@/components/icons";
+import { ChevronDown, ChevronLeft, ChevronRight, PauseIcon, PlayIcon, SearchIcon, XIcon } from "@/components/icons";
 
 const REPLAY = buildReplay(sampleSegments);
 
 /**
  * Transcript reader built on the provider-independent transcript model.
  * Live: replays the event stream (interim text firms up into final text).
- * Recorded: full transcript, tap a word to seek, export WebVTT subtitles.
+ * Recorded: full transcript, tap a word to seek. Passages can be copied by hand; there is no export.
  * Content is SAMPLE text until a broadcast and Deepgram worker are connected.
  */
 export default function TranscriptPage() {
@@ -141,6 +141,20 @@ export default function TranscriptPage() {
     return () => document.removeEventListener("selectionchange", onSel);
   }, []);
 
+  // Copying by hand is fine for a passage, not for the whole transcript.
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      const q = quote(window.getSelection()?.toString() ?? "");
+      if (!q.cut || !e.clipboardData) return;
+      e.preventDefault();
+      e.clipboardData.setData("text/plain", q.text);
+      setToast(`Copied the first ${MAX_QUOTE_WORDS} words.`);
+    };
+    document.addEventListener("copy", onCopy);
+    return () => document.removeEventListener("copy", onCopy);
+  }, []);
+
   // Opened from Bookmarks or a Q&A answer with ?t=<seconds> (&e=<end>): jump there once
   // both the player and the transcript have loaded.
   const jump = useRef<number | null>(null);
@@ -182,15 +196,11 @@ export default function TranscriptPage() {
 
   const saveHighlight = () => {
     if (!pending) return;
+    if (pending.words > MAX_QUOTE_WORDS) { setToast(`Highlights can be up to ${MAX_QUOTE_WORDS} words.`); return; }
     const ok = hl.add({ trackId: track.id, sessionId: track.session.id, start: pending.start, end: pending.end, text: textFor(pending.start, pending.end), speaker: speakersIn(pending.start, pending.end) }, textFor);
     window.getSelection()?.removeAllRanges();
     setPending(null);
     setToast(ok ? "Saved to your bookmarks" : "Couldn't save on this device (storage is full or blocked)");
-  };
-
-  const exportVtt = () => {
-    const vtt = toWebVTT(segments, { speakerName: i => displayFor(labelled.who(i)).name });
-    saveFile(`${track.session.id}.vtt`, vtt, "text/vtt").catch(() => setToast("Couldn't save the subtitles."));
   };
 
   return <main className="transcript">
@@ -254,6 +264,7 @@ export default function TranscriptPage() {
       {!paragraphs.length && <p className="empty">{
         live ? "Waiting for the speaker…"
         : source.status === "loading" ? "Loading transcript…"
+        : source.status === "limited" ? "You’ve opened a lot of transcripts in a short time. Try again in an hour."
         : source.status === "failed" ? "The transcript couldn't be made. Organisers can try again."
         : "The transcript is being prepared. It appears here a few minutes after the session."}</p>}
     </div>
@@ -274,7 +285,6 @@ export default function TranscriptPage() {
     <footer className="tx-dock">
       <button className="mini-btn" onClick={p.toggle} disabled={p.offline} aria-label={p.playing ? "Pause" : "Play"}>{p.playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}</button>
       <div className="tx-dock-text"><strong>{fmtTime(p.position)}</strong><small>{live ? "Live captions" : `of ${fmtTime(track.duration)}`}</small></div>
-      <button className="round-btn ghost" aria-label="Download subtitles (WebVTT)" title="Download subtitles (.vtt)" onClick={exportVtt} disabled={live}><ShareIcon size={20} /></button>
     </footer>
     {source.sample && !realLive && <p className="sample-note">Sample transcript. Live captions appear here when organisers start captions at the venue.</p>}
   </main>;

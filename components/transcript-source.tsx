@@ -8,7 +8,7 @@ import { isReal, type Track } from "./player";
 export type TranscriptSource = {
   segments: Segment[];
   sample: boolean;      // sample text (design preview), not a real transcript
-  status: "loading" | "none" | "pending" | "ready" | "failed";
+  status: "loading" | "none" | "pending" | "ready" | "failed" | "limited";
 };
 
 const cache = new Map<string, Segment[]>();
@@ -31,7 +31,7 @@ export function useTrackTranscript(track: Track | null): TranscriptSource {
     if (cache.has(id)) { setState({ segments: cache.get(id)!, sample: false, status: "ready" }); return; }
     let live = true;
     setState({ segments: [], sample: false, status: "loading" });
-    fetch(`/api/recordings/${id}/transcript`).then(r => r.ok ? r.json() : null).then((j: { status: TranscriptSource["status"]; segments: Segment[] | null } | null) => {
+    fetch(`/api/recordings/${id}/transcript`).then(r => r.ok ? r.json() : r.status === 429 ? { status: "limited", segments: null } : null).then((j: { status: TranscriptSource["status"]; segments: Segment[] | null } | null) => {
       if (!live) return;
       if (j?.segments?.length) cache.set(id, j.segments);
       setState({ segments: j?.segments ?? [], sample: false, status: j?.status ?? "failed" });

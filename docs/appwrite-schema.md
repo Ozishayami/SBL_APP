@@ -12,7 +12,7 @@ Timestamps ending `_ms` are Unix milliseconds (`bigint`).
 | `slide_decks` | session id | `name` varchar 200, `pages` longtext (JSON `[{f, w, h}]`, f = file id in bucket `slides`), `live` bool (organiser go-live), `uploaded_by` varchar 64, `updated_ms` | |
 | `live_captions` | `h` + sha256("cap", session, segment)[0:32] | `session_id` varchar 64, `data` longtext (JSON segment: words with timings, speaker, final flag), `updated_ms` bigint, `deleted` bool | key `session_id, updated_ms` |
 | `quizzes` | `q` + 10 hex | `session_id` varchar 64, `data` longtext (JSON `{title, questions: [{text, options, correct, seconds}]}`; never sent to phones), `updated_ms` | |
-| `app_settings` | setting key (`mux`, `on_air`, `display_<session id>`) | `value` longtext (JSON), `updated_ms` | |
+| `app_settings` | setting key (`mux`, `on_air`, `display_<session id>`, or a hash per account for transcripts opened in the last day) | `value` longtext (JSON), `updated_ms` | |
 | `recordings` | `h` + sha256("mux-asset", asset id)[0:32] | `asset_id` varchar 80, `session_id` varchar 64 (null = not linked), `title` varchar 200, `playback_id` varchar 80, `status` varchar 16, `duration` double, `created_ms`, `audio_ready` bool, `transcript_status` varchar 16 (none/pending/ready/failed), `transcript_error` varchar 300, `hidden` bool | **unique** `asset_id` |
 | `recording_transcripts` | recording row id | `segments` longtext (packed JSON, see `packSegments`), `updated_ms` | |
 | `speaker_labels` | session id | `labels` longtext (JSON `{speakers, segments}`), `updated_at` datetime | |

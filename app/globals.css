@@ -1293,3 +1293,7 @@ a.sponsor { color: var(--text); }
 .said-who time { color: var(--accent); font-variant-numeric: tabular-nums; }
 .said-text { font-size: 14px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
 .said-text mark { padding: 1px 2px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text); font-weight: 600; }
+
+/* ---------- Content stays in the app ---------- */
+.slide-pages img, .slide-img, .deck-cover img { pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media print { .tx-body, .slide-pages, .slide-card, .deck-cover, .said { display: none !important; } }

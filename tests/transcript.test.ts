@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/deepgram-prerecorded.json";
 import { DeepgramLiveMapper, fromPrerecorded } from "../lib/transcript/deepgram";
 import { buildReplay, stateAt } from "../lib/transcript/replay";
-import { TranscriptState, parseJsonl, search, toJsonl, toParagraphs, toWebVTT, plainText, type TranscriptEvent } from "../lib/transcript/model";
+import { TranscriptState, parseJsonl, search, findPhrase, toJsonl, toParagraphs, toWebVTT, plainText, type TranscriptEvent } from "../lib/transcript/model";
 
 const w = (word: string, start: number, speaker = 0) => ({ word: word.toLowerCase(), punctuated_word: word, start, end: start + 0.3, confidence: 0.9, speaker });
 const results = (is_final: boolean, words: ReturnType<typeof w>[]) => ({ type: "Results", is_final, channel: { alternatives: [{ transcript: words.map(x => x.punctuated_word).join(" "), words }] } });
@@ -31,6 +31,16 @@ describe("Deepgram pre-recorded adapter (real Deepgram output)", () => {
   });
   it("finds words with search", () => {
     expect(search(toParagraphs(segments), "governance").length).toBe(1);
+  });
+  it("finds phrases, ignoring case and punctuation", () => {
+    const paras = toParagraphs(segments);
+    expect(findPhrase(paras, "GOVERNANCE").length).toBe(1);
+    const all = paras.flatMap(p => p.words.map(w => w.text)).join(" ");
+    const m = all.match(/(\w+),? (\w+)/)!;
+    const hits = findPhrase(paras, `${m[1]} ${m[2]}`);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]![2]).toBe(2);
+    expect(findPhrase(paras, "   ")).toEqual([]);
   });
 });
 

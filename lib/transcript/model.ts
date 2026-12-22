@@ -162,6 +162,29 @@ export function search(paragraphs: Paragraph[], query: string): [number, number]
 }
 
 /**
+ * Find a word or phrase. Each hit is [paragraph, first word, word count].
+ * Case and punctuation are ignored; a phrase must sit inside one paragraph.
+ */
+export function findPhrase(paragraphs: Paragraph[], query: string): [number, number, number][] {
+  const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, "");
+  const tokens = query.trim().split(/\s+/).map(norm).filter(Boolean);
+  if (!tokens.length) return [];
+  const hits: [number, number, number][] = [];
+  paragraphs.forEach((p, i) => {
+    const words = p.words.map(w => norm(w.text));
+    for (let j = 0; j + tokens.length <= words.length; j++) {
+      const ok = tokens.every((t, k) => {
+        const w = words[j + k]!;
+        if (tokens.length === 1) return w.includes(t);
+        return k === 0 ? w.endsWith(t) : k === tokens.length - 1 ? w.startsWith(t) : w === t;
+      });
+      if (ok) hits.push([i, j, tokens.length]);
+    }
+  });
+  return hits;
+}
+
+/**
  * Compact storage form for final transcripts: about a third of the JSON size.
  * [version, [[speaker, [[text, start, end], ...]], ...]] with times in centiseconds.
  */

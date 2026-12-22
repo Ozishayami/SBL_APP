@@ -27,7 +27,8 @@ export default function PlayerPage() {
   const [slide, setSlide] = useState(0);
   const [follow, setFollow] = useState(true); // live: follow the slide on the venue screen
 
-  useEffect(() => { if (p.track?.id !== id) p.load(id, false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Uploaded recordings arrive a moment after the page opens: attach the player once they do.
+  useEffect(() => { if (p.track?.id !== id && resolveTrack(id)) p.load(id, false); }, [id, p.catalogueVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened from a bookmark with ?t=<seconds>: start playback there (recordings only).
   const ready = p.track?.id === id;

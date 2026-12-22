@@ -58,7 +58,9 @@ function BannerPicker({ value, onChange, monogram }: { value: string; onChange: 
 }
 
 export function EventForm({ value, onChange }: { value: EventInput; onChange: (v: EventInput) => void }) {
-  const set = <K extends keyof EventInput>(k: K, v: EventInput[K]) => onChange({ ...value, [k]: v });
+  const latest = useRef(value); // a banner upload can finish while someone is typing
+  latest.current = value;
+  const set = <K extends keyof EventInput>(k: K, v: EventInput[K]) => onChange({ ...latest.current, [k]: v });
   const setDay = (i: number, patch: Partial<EventInput["days"][number]>) => set("days", value.days.map((d, j) => j === i ? { ...d, ...patch } : d));
   const nextIso = (iso?: string) => { if (!iso) return ""; const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
   return <>

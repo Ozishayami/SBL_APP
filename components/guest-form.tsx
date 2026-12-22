@@ -26,7 +26,7 @@ export function GuestForm({ slug, initial, sessionId, onSaved, onCancel, compact
   const [busy, setBusy] = useState<"" | "photo" | "save">("");
   const [err, setErr] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const set = <K extends keyof typeof g>(k: K, v: (typeof g)[K]) => setG({ ...g, [k]: v });
+  const set = <K extends keyof typeof g>(k: K, v: (typeof g)[K]) => setG(cur => ({ ...cur, [k]: v })); // from the latest text: a photo upload can finish while someone is typing
 
   const pickPhoto = async (f: File | undefined) => {
     if (!f) return;

@@ -2,20 +2,20 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { events, fmtTime, getEvent, getSession, recordings, speakersFor } from "@/lib/data";
+import { events, fmtTime, getEvent, getSession, isSampleProgramme, recordings, speakersFor } from "@/lib/data";
+import { useProgramme } from "@/components/programme";
 import { realRecordings, usePlayer } from "@/components/player";
 import { EventMark, SampleNote } from "@/components/ui";
 import { ChevronLeft, LockIcon, PauseIcon, PlayIcon, TranscriptIcon } from "@/components/icons";
 
 export default function RecordingsPage() {
+  const { v } = useProgramme(); // re-render when the programme changes
   const { load, track, playing, toggle, catalogueVersion } = usePlayer();
   const [filter, setFilter] = useState("all");
   // Real recordings of the conference stream first; sample recordings after, for the design preview.
-  const all = useMemo(() => [...realRecordings(), ...recordings], [catalogueVersion]); // eslint-disable-line react-hooks/exhaustive-deps
-  const realCount = all.length - recordings.length;
+  const all = useMemo(() => [...realRecordings(), ...recordings].filter(r => getEvent(r.eventSlug) && getSession(r.sessionId)), [catalogueVersion, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = all.filter(r => filter === "all" || r.eventSlug === filter);
   const featured = all[0];
-  const fev = getEvent(featured.eventSlug)!;
 
   return <main className="page">
     <header className="page-top">
@@ -24,17 +24,18 @@ export default function RecordingsPage() {
     <h1 className="title-lg">Recordings</h1>
     <p className="lede">Replays of past sessions, with transcripts and subtitles.</p>
 
-    <Link href={`/listen/${featured.id}`} className="feature">
+    {featured && <Link href={`/listen/${featured.id}`} className="feature">
       <span className="kicker">Recently added</span>
       <h2>{featured.title}</h2>
-      <p>{fev.title}</p>
+      <p>{getEvent(featured.eventSlug)?.title}</p>
       <span className="feature-foot"><span className="btn primary small"><PlayIcon size={14} />Play</span><small>{fmtTime(featured.durationSec)}</small></span>
-    </Link>
+    </Link>}
+    {!featured && <p className="empty">No recordings yet. Sessions appear here after they are broadcast or uploaded.</p>}
 
-    <div className="chips">
+    {featured && <div className="chips">
       <button className={filter === "all" ? "chip on" : "chip"} onClick={() => setFilter("all")}>All</button>
       {events.filter(e => all.some(r => r.eventSlug === e.slug)).map(e => <button key={e.slug} className={filter === e.slug ? "chip on" : "chip"} onClick={() => setFilter(e.slug)}>{e.shortTitle}</button>)}
-    </div>
+    </div>}
 
     <ul className="list">
       {list.map(r => {
@@ -62,6 +63,6 @@ export default function RecordingsPage() {
         </li>;
       })}
     </ul>
-    <SampleNote>{realCount ? `${realCount} recording${realCount === 1 ? "" : "s"} from the live stream, then sample recordings for the design preview.` : "Sample recordings. Real recordings appear here after each broadcast."}</SampleNote>
+    {isSampleProgramme && <SampleNote>Sample recordings. Real recordings appear here after each broadcast.</SampleNote>}
   </main>;
 }

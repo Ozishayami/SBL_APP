@@ -40,6 +40,8 @@ export default function PlayerPage() {
 
   // Uploaded recordings arrive a moment after the page opens: attach the player once they do.
   useEffect(() => { if (p.track?.id !== id && resolveTrack(id)) p.load(id, false); }, [id, p.catalogueVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A recording added since the app was opened isn't in the list yet.
+  useEffect(() => { if (!resolveTrack(id)) p.refreshRecordings(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened from a bookmark with ?t=<seconds>: start playback there (recordings only).
   const ready = p.track?.id === id;
@@ -73,7 +75,7 @@ export default function PlayerPage() {
   const people = speakersFor(track.session);
   const slides = track.session.slides;
   const quiz = live ? quizForSession(track.session.id) : undefined;
-  const pct = (p.position / track.duration) * 100;
+  const pct = track.duration ? Math.min(100, (p.position / track.duration) * 100) : 0;
   const paras = toParagraphs(labelled.segments);
   const current = paras.reduce<(typeof paras)[number] | undefined>((acc, para) => para.start <= clock ? para : acc, undefined) ?? paras[0];
   const currentSpeaker = current ? displayFor(labelled.who(current.speaker)) : null;

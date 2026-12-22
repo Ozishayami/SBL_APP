@@ -44,7 +44,7 @@ type PlayerState = {
   offline: boolean;
   live: LiveStatus;
   catalogueVersion: number;
-  refreshRecordings: () => void;
+  refreshRecordings: () => Promise<void>;
   load: (id: string, autoplay?: boolean) => void;
   toggle: () => void;
   seek: (sec: number) => void;
@@ -82,13 +82,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [catalogueVersion, setCatalogueVersion] = useState(0);
   const [retry, setRetry] = useState(0);
-  // Playback failed (e.g. expired link): reconnect with the newest URL, at most 3 times.
-  const fail = useCallback(() => setRetry(n => { if (n >= 3) { setPlaying(false); return n; } return n + 1; }), []);
-
   // Real recordings (signed, members-only URLs). Sample recordings stay in lib/data.
   const refreshRecordings = useCallback(() => {
-    fetch("/api/recordings", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then((j: { items: ApiRecording[] } | null) => {
+    return fetch("/api/recordings", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then((j: { items: ApiRecording[] } | null) => {
       if (!j) return;
+      fetchedAt.current = Date.now();
       catalogue.clear();
       for (const r of j.items) {
         if (!r.sessionId || !r.eventSlug) continue; // not linked to a session yet
@@ -101,7 +99,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setCatalogueVersion(v => v + 1);
     }).catch(() => {});
   }, []);
+  const fetchedAt = useRef(0);
   useEffect(() => { refreshRecordings(); }, [refreshRecordings]);
+  // Playback links last a few hours. An app left open in the background gets new ones (and new recordings) when it comes back.
+  useEffect(() => {
+    const onVis = () => { if (!document.hidden && Date.now() - fetchedAt.current > 5 * 60_000) refreshRecordings(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [refreshRecordings]);
+
+  // Playback failed (e.g. expired link): get new links and reconnect, at most 3 times.
+  const fail = useCallback(() => {
+    refreshRecordings().then(() => setRetry(n => { if (n >= 3) { setPlaying(false); return n; } return n + 1; }));
+  }, [refreshRecordings]);
 
   // Broadcast state comes from Mux (via /api/live/status), not from the schedule.
   useEffect(() => {
@@ -119,7 +129,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const liveSrc = live.status === "active" && live.src ? live.src : LIVE_URL || null;
   const isLive = track?.kind === "live";
   const offline = isLive && !liveSrc && live.configured;
-  const recSrc = isReal(track?.recording) ? track.recording.src : null;
+  const recSrc = isReal(track?.recording) ? catalogue.get(track.id)?.src ?? track.recording.src : null; // newest link
   const src = isLive ? liveSrc : recSrc;
   const realRecording = !isLive && Boolean(recSrc);
   // Signed URLs change every few hours; only reconnect when the stream itself
@@ -137,13 +147,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!playing || !track || !simulated) return;
     const t = setInterval(() => {
       setPosition(p => {
-        const next = p + 0.25 * rate;
+        const next = p + 0.25 * (isLive ? 1 : rate);
         if (next >= track.duration) { setPlaying(false); return track.duration; }
         return next;
       });
     }, 250);
     return () => clearInterval(t);
-  }, [playing, track, rate, simulated]);
+  }, [playing, track, rate, isLive, simulated]);
 
   // Attach the real stream: native HLS on Safari/iOS, hls.js elsewhere, plain src for MP3/AAC.
   useEffect(() => {
@@ -152,15 +162,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!a || !srcKey || !url) return;
     let hls: { destroy: () => void } | null = null;
     let cancelled = false;
-    const startAt = realRecording ? positionRef.current : 0;
     // The audio only loads on first play: apply wherever the listener has moved to by then
     // (a bookmark, a Q&A answer link, the scrubber), not where it was when the source was set.
     const seekStart = () => { const at = realRecording ? positionRef.current : 0; if (at > 0) a.currentTime = at; };
     if (srcKey.endsWith(".m3u8") && !a.canPlayType("application/vnd.apple.mpegurl")) {
+      a.addEventListener("loadedmetadata", seekStart, { once: true });
       import("hls.js").then(({ default: Hls }) => {
         if (cancelled || !Hls.isSupported()) return;
+        const startAt = realRecording ? positionRef.current : 0;
         const h = new Hls({ lowLatencyMode: isLive, startPosition: startAt > 0 ? startAt : -1 });
         h.on(Hls.Events.ERROR, (_e: unknown, d: { fatal?: boolean }) => { if (d.fatal) fail(); });
+        // Attaching cancels any play() asked for before the stream was there.
+        h.on(Hls.Events.MANIFEST_PARSED, () => { if (playingRef.current) a.play().catch(() => {}); });
         h.loadSource(url); h.attachMedia(a); hls = h;
       });
     } else {
@@ -168,7 +181,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       a.addEventListener("loadedmetadata", seekStart, { once: true });
     }
     if (playingRef.current) a.play().catch(() => {});
-    return () => { cancelled = true; hls?.destroy(); a.removeAttribute("src"); a.load(); };
+    return () => { cancelled = true; a.removeEventListener("loadedmetadata", seekStart); hls?.destroy(); a.removeAttribute("src"); a.load(); };
   }, [srcKey, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const playingRef = useRef(playing);
@@ -178,9 +191,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const a = audioRef.current;
     if (!a || !srcKey) return;
-    if (playing) a.play().catch(() => setPlaying(false)); else a.pause();
+    // Only a blocked play() (no tap yet) means "not playing". Others are a source being swapped or
+    // reconnected, which carries on by itself; fail() gives up after a few tries.
+    if (playing) a.play().catch((e: Error) => { if (e.name === "NotAllowedError") setPlaying(false); }); else a.pause();
   }, [playing, srcKey]);
-  useEffect(() => { const a = audioRef.current; if (a && srcKey) a.playbackRate = rate; }, [rate, srcKey]);
+  // Loading a source resets playbackRate to defaultPlaybackRate, so set both. A live broadcast always
+  // plays at normal speed: faster would keep running out of audio.
+  const speed = isLive ? 1 : rate;
+  useEffect(() => { const a = audioRef.current; if (a && srcKey) { a.defaultPlaybackRate = speed; a.playbackRate = speed; } }, [speed, srcKey]);
 
   // Real recordings: seeking moves the audio element.
   const seekTo = useCallback((sec: number) => {
@@ -201,13 +219,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [track]);
 
   const value = useMemo<PlayerState>(() => ({
-    track, playing, position, rate, simulated, offline, live, load, catalogueVersion, refreshRecordings,
-    toggle: () => { if (!offline) setPlaying(p => !p); },
+    track, playing, position, rate: isLive ? 1 : rate, simulated, offline, live, load, catalogueVersion, refreshRecordings,
+    toggle: () => {
+      if (offline) return;
+      if (!playing && retry >= 3) setRetry(0); // gave up after errors: pressing play reconnects
+      setPlaying(p => !p);
+    },
     seek: seekTo,
     skip: d => seekTo(positionRef.current + d),
     cycleRate: () => setRate(r => RATES[(RATES.indexOf(r) + 1) % RATES.length]),
     close: () => { setPlaying(false); setTrack(null); },
-  }), [track, playing, position, rate, simulated, offline, live, load, catalogueVersion, refreshRecordings, seekTo]);
+  }), [track, playing, position, rate, retry, isLive, simulated, offline, live, load, catalogueVersion, refreshRecordings, seekTo]);
 
   return <Ctx.Provider value={value}>
     {children}

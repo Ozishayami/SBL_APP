@@ -43,6 +43,8 @@ export default function TranscriptPage() {
 
   // Uploaded recordings arrive a moment after the page opens: attach the player once they do.
   useEffect(() => { if (p.track?.id !== id && resolveTrack(id)) p.load(id, false); }, [id, p.catalogueVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A recording added since the app was opened isn't in the list yet.
+  useEffect(() => { if (!resolveTrack(id)) p.refreshRecordings(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const track = p.track?.id === id ? p.track : resolveTrack(id);
   const live = track?.kind === "live";

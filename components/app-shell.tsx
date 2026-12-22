@@ -44,7 +44,7 @@ function MiniPlayer() {
   const { track, playing, position, toggle } = usePlayer();
   if (!track) return null;
   const event = getEvent(track.session.eventSlug);
-  const pct = track.kind === "live" ? 100 : (position / track.duration) * 100;
+  const pct = track.kind === "live" ? 100 : track.duration ? Math.min(100, (position / track.duration) * 100) : 0;
   return <div className="mini">
     <Link href={`/listen/${track.id}`} className="mini-main" aria-label={`Open player: ${track.title}`}>
       {event && <EventMark event={event} size={40} />}

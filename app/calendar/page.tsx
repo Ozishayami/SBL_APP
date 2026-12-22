@@ -24,7 +24,7 @@ export default function CalendarPage() {
     <header className="page-top"><h1>Calendar</h1></header>
     <div className="hscroll week">
       {days.map(d => <button key={d.key} className={sel === d.key ? "week-day on" : "week-day"} aria-pressed={sel === d.key} aria-label={`${d.w} ${d.d} ${d.m}`} onClick={() => setPicked(d.key)}>
-        <small>{d.key === today ? "Today" : `${d.w} · ${d.m}`}</small><b>{d.d}</b><span className="dots">{Array.from({ length: Math.min(d.sessions.length, 3) }).map((_, j) => <i key={j} />)}</span>
+        <small>{d.key === today ? "Today" : d.w}</small><b>{d.d}</b><small>{d.m}</small><span className="dots">{Array.from({ length: Math.min(d.sessions.length, 3) }).map((_, j) => <i key={j} />)}</span>
       </button>)}
     </div>
 

@@ -133,6 +133,7 @@ export function toWebVTT(segments: Segment[], opts: { maxChars?: number; maxDura
       }
     }
   }
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); // "R&D", "a < b" are markup in WebVTT
   const wrap = (t: string) => {
     if (t.length <= 42) return t;
     const mid = t.lastIndexOf(" ", Math.ceil(t.length / 2));
@@ -140,7 +141,7 @@ export function toWebVTT(segments: Segment[], opts: { maxChars?: number; maxDura
   };
   const body = cues.map((c, i) => {
     const name = opts.speakerName?.(c.speaker);
-    const text = name ? `<v ${name}>${wrap(c.text)}` : wrap(c.text);
+    const text = name ? `<v ${esc(name)}>${esc(wrap(c.text))}` : esc(wrap(c.text));
     return `${i + 1}\n${vttTime(c.start)} --> ${vttTime(c.end)}\n${text}`;
   });
   return `WEBVTT\n\n${body.join("\n\n")}\n`;

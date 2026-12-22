@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/deepgram-prerecorded.json";
 import { DeepgramLiveMapper, fromPrerecorded } from "../lib/transcript/deepgram";
 import { buildReplay, stateAt } from "../lib/transcript/replay";
-import { TranscriptState, parseJsonl, search, findPhrase, toJsonl, toParagraphs, toWebVTT, plainText, type TranscriptEvent } from "../lib/transcript/model";
+import { TranscriptState, type Segment, parseJsonl, search, findPhrase, toJsonl, toParagraphs, toWebVTT, plainText, type TranscriptEvent } from "../lib/transcript/model";
 
 const w = (word: string, start: number, speaker = 0) => ({ word: word.toLowerCase(), punctuated_word: word, start, end: start + 0.3, confidence: 0.9, speaker });
 const results = (is_final: boolean, words: ReturnType<typeof w>[]) => ({ type: "Results", is_final, channel: { alternatives: [{ transcript: words.map(x => x.punctuated_word).join(" "), words }] } });
@@ -121,4 +121,9 @@ describe("flowing paragraphs (live, before speakers are known)", () => {
   it("still breaks flowing text at long pauses", () => {
     expect(toParagraphs([seg("a", 0, 0, 5), seg("b", 1, 10, 5)], { bySpeaker: false }).length).toBe(2);
   });
+});
+
+it("escapes markup characters in subtitles", () => {
+  const seg: Segment = { id: "a", speaker: 0, start: 0, end: 1, final: true, words: [{ text: "R&D", start: 0, end: 0.5, speaker: 0 }, { text: "<5%", start: 0.5, end: 1, speaker: 0 }] };
+  expect(toWebVTT([seg], { speakerName: () => "Ada & Co" })).toContain("<v Ada &amp; Co>R&amp;D &lt;5%");
 });

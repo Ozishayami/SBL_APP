@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "hls.js": "^1.7.5",
-    "next": "15.5.9",
+    "next": "15.5.31",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "19.1.1",

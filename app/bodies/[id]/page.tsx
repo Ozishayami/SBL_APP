@@ -26,13 +26,15 @@ export default function BodyPage() {
   // The tab stays in the address, so Back from an event or recording returns to it.
   useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (TABS.some(([k]) => k === t)) setTab(t as Tab); }, []);
   if (!body) return <main className="page"><p className="empty">No such body.</p><Link href="/bodies" className="btn">See all bodies</Link></main>;
+  const brief = Boolean(body.about) && body.about.length <= 120 && !body.about.includes("\n"); // fits under the name, so no About section
   const pick = (t: Tab) => { setTab(t); window.history.replaceState(null, "", t === "overview" ? `/bodies/${body.id}` : `/bodies/${body.id}?tab=${t}`); };
 
   return <main className="page">
     <header className="page-top"><button className="round-btn" onClick={() => router.back()} aria-label="Back"><ChevronLeft /></button><BodyActions body={body} /></header>
-    <section className="body-head">
-      <BodyMark body={body} size={84} />
-      <div><h1 className={body.name.length > 32 ? "long" : ""}>{body.name}</h1><p>{body.short}</p></div>
+    <section className="event-hero">
+      <BodyMark body={body} size={72} />
+      <h1>{body.name}</h1>
+      <p>{brief ? body.about : body.short}</p>
     </section>
     <div className="body-tabs" role="tablist" aria-label={body.name}>
       {TABS.map(([k, label]) => <button key={k} role="tab" id={`tab-${k}`} aria-controls="body-panel" aria-selected={tab === k} className={tab === k ? "on" : ""}
@@ -40,7 +42,7 @@ export default function BodyPage() {
     </div>
     <div role="tabpanel" id="body-panel" aria-labelledby={`tab-${tab}`}>
       {tab === "overview" ? <>
-        {body.about && <About text={body.about} />}
+        {body.about && !brief && <About text={body.about} />}
         <LibrarySections scope={{ body: body.id }} />
       </> : <div className="section"><TabList body={body} tab={tab} /></div>}
     </div>

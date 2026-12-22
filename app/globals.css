@@ -1269,7 +1269,7 @@ a.sponsor { color: var(--text); }
 .body-tile .mark { margin-bottom: 8px; }
 .body-tile strong { font-size: 14.5px; line-height: 1.25; }
 .body-tile small { color: var(--muted); font-size: 12.5px; margin-top: auto; }
-/* Body page: logo beside the name, glass tabs, fading about */
+/* Body page: glass tabs, fading about */
 .body-actions { position: relative; display: flex; gap: 10px; align-items: center; }
 .body-actions .status-msg { position: absolute; top: 100%; right: 0; white-space: nowrap; }
 .pill-btn { height: 44px; padding: 0 18px; border-radius: 22px; font-size: 15px; font-weight: 650; color: var(--text); }
@@ -1280,11 +1280,6 @@ a.sponsor { color: var(--text); }
 .menu { position: absolute; z-index: 21; top: calc(100% + 8px); right: 0; min-width: 190px; padding: 6px; border-radius: 16px; background: var(--bg); }
 .menu a { display: block; padding: 11px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; }
 .menu a:hover, .menu a:focus-visible { background: var(--surface); }
-.body-head { display: flex; align-items: center; gap: 16px; padding-top: 8px; }
-.body-head > div { min-width: 0; }
-.body-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; overflow-wrap: anywhere; }
-.body-head h1.long { font-size: 20px; letter-spacing: -0.02em; }
-.body-head p { color: var(--muted); font-size: 15px; margin-top: 4px; }
 .body-tabs { display: flex; gap: 2px; margin: 18px -20px 0; padding: 4px 20px 12px; overflow-x: auto; scrollbar-width: none; }
 .body-tabs::-webkit-scrollbar { display: none; }
 .body-tabs button { flex: none; height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid transparent; font-size: 15px; font-weight: 600; color: var(--text-2); }

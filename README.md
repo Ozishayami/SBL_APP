@@ -35,6 +35,8 @@ Native audio sessions and external webinars (Zoom / Google Meet) share one event
 4. Use defaults: `npm install`, `npm run build`. No environment variables are required for this prototype.
 5. Merge to `main` only after reviewing the preview.
 
+A push to `main` deploys to production. Each commit gets one Vercel status per branch pushed, so a “success” can belong to the branch preview: confirm production by loading a file or page that is new in the release.
+
 ## Local setup
 ```bash
 npm install

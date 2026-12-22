@@ -83,6 +83,7 @@ export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRo
       .map(r => ({ ...parse<Omit<SblEvent, "slug">>(r.data, {} as Omit<SblEvent, "slug">), slug: r.$id }));
     const slugs = new Set(events.map(e => e.slug));
     const byId = new Map(members.filter(m => m.active).map(m => [m.id, m]));
+    const lastDay = new Map(events.map(e => [e.slug, Math.max(1, e.days?.length ?? 1)]));
     const guestIds = new Map(events.map(e => [e.slug, new Set((e.guests ?? []).map(g => g.id))]));
     const sessions = sesRows
       .filter(r => slugs.has(r.event_slug))
@@ -90,7 +91,9 @@ export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRo
         const d = parse<Partial<Session>>(r.data, {});
         const own = guestIds.get(r.event_slug);
         const speakerIds = (d.speakerIds ?? []).filter(id => byId.has(id) || own?.has(id));
-        return { ...d, id: r.$id, eventSlug: r.event_slug, speakerIds, slides: [] } as Session;
+        // A day removed from the event: its sessions move to the last day left, instead of vanishing from every list.
+        const day = Math.min(d.day ?? 1, lastDay.get(r.event_slug)!);
+        return { ...d, day, id: r.$id, eventSlug: r.event_slug, speakerIds, slides: [] } as Session;
       })
       .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
     const used = new Set(sessions.flatMap(s => s.speakerIds));
@@ -150,7 +153,7 @@ const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T => opt
 const STATUSES: SessionStatus[] = ["upcoming", "live", "ended"];
 const time = (v: unknown, d: string) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d;
 
-export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 28).replace(/-$/, "");
+export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 28).replace(/^[-_]+|-$/g, ""); // ids must start with a letter or digit
 const suffix = () => randomBytes(2).toString("hex");
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };

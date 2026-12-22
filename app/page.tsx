@@ -28,7 +28,7 @@ export default function HomePage() {
     {started.length > 0 && <ContinueListening />}
     {recs.length > 0 && <section className="section">
       <SectionHeader title="New recordings" href="/recordings" />
-      <ul className="list">{recs.slice(0, NEW_RECORDINGS).map(r => <RecordingRow key={r.id} r={r} compact />)}</ul>
+      <ul className="list">{recs.slice(0, NEW_RECORDINGS).map(r => <RecordingRow key={r.id} r={r} />)}</ul>
     </section>}
     {!published.length && !activities.length && <p className="empty home-empty">Nothing published yet. Events, recordings and slides will appear here.</p>}
     <section className="section">

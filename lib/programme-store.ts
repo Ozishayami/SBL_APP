@@ -345,7 +345,7 @@ export function cleanBody(b: Record<string, unknown>, id: string): Result<Body> 
     if (!who) return { ok: false, error: "Every director needs a name." };
     directors.push({ name: who, role, ...(photo ? { photo } : {}) });
   }
-  return { ok: true, value: { id, short, name, about: str(b.about, 600), ...(validFileId(b.image) ? { image: b.image } : {}), ...(directors.length ? { directors } : {}) } };
+  return { ok: true, value: { id, short, name, about: str(b.about, 3000), ...(validFileId(b.image) ? { image: b.image } : {}), ...(directors.length ? { directors } : {}) } };
 }
 
 const bodyFiles = (b: Body) => [b.image, ...(b.directors ?? []).map(d => d.photo)].filter((f): f is string => Boolean(f));

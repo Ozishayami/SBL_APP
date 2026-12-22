@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { calendarDays, openingDay } from "@/lib/calendar";
-import { events, getEvent, isSampleProgramme, platformName, sessions, speakersFor } from "@/lib/data";
+import { events, getEvent, isSampleProgramme, platformName, sessions } from "@/lib/data";
 import { useProgramme } from "@/components/programme";
 import { EventMark, SampleNote, StatusPill } from "@/components/ui";
 import { BellIcon } from "@/components/icons";
@@ -31,13 +31,13 @@ export default function CalendarPage() {
     <ul className="list cal-list">
       {list.map(s => {
         const ev = getEvent(s.eventSlug)!;
-        const on = reminded.has(s.id);
+        const on = reminded.has(s.id), where = s.delivery === "external" ? platformName(s) : s.room;
         return <li key={s.id} className="cal-row">
           <div className="agenda-time"><b>{s.start}</b><small>{s.end}</small></div>
           <Link href={`/events/${ev.slug}`} className="cal-card">
             <div className="agenda-head"><span className="cal-ev"><EventMark event={ev} size={22} /><span>{ev.shortTitle}</span></span><StatusPill status={s.status} /></div>
             <strong>{s.title}</strong>
-            <small>{speakersFor(s).map(x => x.name).join(", ") || s.room} · {s.delivery === "external" ? platformName(s) : s.room}</small>
+            {where && <small>{where}</small>}
           </Link>
           {/* Reminders are a design preview: nothing is sent yet, so real sessions don't offer them. */}
           {isSampleProgramme && s.status === "upcoming" && <button className={on ? "round-btn sm on" : "round-btn sm"} aria-pressed={on} aria-label="Remind me" onClick={() => setReminded(r => { const n = new Set(r); if (on) n.delete(s.id); else n.add(s.id); return n; })}><BellIcon size={16} /></button>}

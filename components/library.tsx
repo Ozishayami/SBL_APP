@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { BODIES, bodyImage, ownerLabel, type Body } from "@/lib/bodies";
-import { events, fmtTime, getEvent, getSession, recordings, sessions, speakersFor, type Recording, type SblEvent, type Session } from "@/lib/data";
+import { events, fmtTime, getEvent, getSession, recordings, sessions, type Recording, type SblEvent, type Session } from "@/lib/data";
 import { allTopics, library, topicId, type Paper, type Scope } from "@/lib/library";
+import { useFollowing } from "@/components/following";
 import { progressOf, realRecordings, usePlayer } from "@/components/player";
 import { EventMark, StatusPill } from "@/components/ui";
 import { ExternalIcon, LockIcon, PauseIcon, PlayIcon, TranscriptIcon } from "@/components/icons";
@@ -14,19 +15,17 @@ export function recordingsIn(scope: Scope = {}): Recording[] {
   return [...realRecordings(), ...recordings].filter(r => ids.has(r.sessionId) && getEvent(r.eventSlug));
 }
 
-/** `compact` (Home) names the event only; elsewhere the speakers are listed. */
-export function RecordingRow({ r, compact = false }: { r: Recording; compact?: boolean }) {
+export function RecordingRow({ r }: { r: Recording }) {
   const { load, track, playing, toggle, position } = usePlayer();
-  const ev = getEvent(r.eventSlug)!, s = getSession(r.sessionId)!;
+  const ev = getEvent(r.eventSlug)!;
   const active = track?.id === r.id;
   const pct = r.durationSec ? Math.min(1, (active ? position : progressOf(r)) / r.durationSec) : 0;
-  const under = compact ? (r.title === ev.title ? "" : ev.title) : speakersFor(s).map(x => x.name).join(", ") || ev.shortTitle;
   return <li className="rec-row">
     <Link href={`/listen/${r.id}`} className="rec-main">
       <EventMark event={ev} size={52} />
       <span className="row-body">
         <strong>{r.title}</strong>
-        {under && <span className="row-text">{under}</span>}
+        {r.title !== ev.title && <span className="row-text">{ev.title}</span>}
         <span className="rec-meta">
           <span>{ownerLabel(ev)}</span><span>{r.dateLabel}</span><span>{fmtTime(r.durationSec)}</span>
           {r.hasTranscript && <span className="meta-icon"><TranscriptIcon size={13} />Transcript</span>}
@@ -73,15 +72,21 @@ export function bodyCounts(id: string) {
   const l = library(events, sessions, { body: id }), recs = recordingsIn({ body: id }).length;
   return { total: l.events.length, label: l.events.length ? [plural(l.events.length, "event"), recs ? plural(recs, "recording") : ""].filter(Boolean).join(" · ") : "Nothing yet" };
 }
-/** Every body, those with events first. */
-export const bodiesToBrowse = () => { const n = new Map(BODIES.map(b => [b.id, bodyCounts(b.id).total])); return [...BODIES].sort((a, b) => Number(!n.get(a.id)) - Number(!n.get(b.id))); };
+/** Every body: followed ones first, then those with events. */
+export function bodiesToBrowse(followed: string[] = []) {
+  const rank = new Map(BODIES.map(b => [b.id, followed.includes(b.id) ? 0 : bodyCounts(b.id).total ? 1 : 2]));
+  return [...BODIES].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+}
 
 /** A body's profile image, or its short name. */
 export const BodyMark = ({ body, size = 44 }: { body: Body; size?: number }) => bodyImage(body)
   ? <span className="mark logo" style={{ width: size, height: size, padding: size * 0.08, backgroundImage: `url(${bodyImage(body)})` }} />
   : <span className="mark" style={{ width: size, height: size, fontSize: size * Math.min(0.32, 1.2 / body.short.length) }}>{body.short}</span>;
 
-export const BodyTiles = () => <div className="hscroll cards">{bodiesToBrowse().map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{bodyCounts(b.id).label}</small></Link>)}</div>;
+export function BodyTiles() {
+  const followed = useFollowing() ?? [];
+  return <div className="hscroll cards">{bodiesToBrowse(followed).map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{followed.includes(b.id) && "Following · "}{bodyCounts(b.id).label}</small></Link>)}</div>;
+}
 export const TopicChips = () => <div className="topic-chips">{allTopics(events, sessions).map(a => <Link key={a} href={`/topics/${topicId(a)}`} className="chip">{a}</Link>)}</div>;
 
 /** Everything in one body or topic: recordings, slides, papers and events. */

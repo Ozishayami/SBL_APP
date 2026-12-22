@@ -25,7 +25,7 @@ export const PUT = safe(async (req: Request) => {
   const raw = (body.profile && typeof body.profile === "object" ? body.profile : {}) as Record<string, unknown>;
   const bad = invalidContact(raw);
   if (bad) return NextResponse.json({ error: bad }, { status: 400, headers: noStore });
-  const { completedMs: _ignored, photo: _photo, ...rest } = raw; // the picture is set by /api/me/photo
+  const { completedMs: _ignored, photo: _photo, following: _following, ...rest } = raw; // the picture and follows have their own routes
   const profile: Profile = { ...(rest as Profile) };
   // Empty strings clear a field; keys left out keep their stored value.
   for (const k of Object.keys(rest)) if (rest[k] === "" || rest[k] === null) (profile as Record<string, unknown>)[k] = undefined;

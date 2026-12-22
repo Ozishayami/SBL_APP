@@ -77,7 +77,7 @@ function BodyForm({ body }: { body?: Body }) {
       </div>
       <label className="field"><span>Name</span><input value={name} onChange={e => setName(e.target.value)} required maxLength={100} placeholder="e.g. Section on Legal Practice" /></label>
       <label className="field"><span>Short name <small className="muted">(shown on labels)</small></span><input value={short} onChange={e => setShort(e.target.value)} required maxLength={12} placeholder="e.g. SLP" /></label>
-      <label className="field"><span>About</span><textarea rows={4} value={about} onChange={e => setAbout(e.target.value)} maxLength={600} placeholder="What the body does and who it’s for, in a few sentences." /></label>
+      <label className="field"><span>About</span><textarea rows={6} value={about} onChange={e => setAbout(e.target.value)} maxLength={3000} placeholder="What the body does and who it’s for." /></label>
     </fieldset>
     <fieldset className="form-group"><legend>Current directors</legend>
       {rows.length > 0 && <div className="director-rows">{rows.map((d, i) => <div key={d.key} className="director-row">

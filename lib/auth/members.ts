@@ -38,6 +38,7 @@ export type Profile = {
   title?: string; organization?: string; bio?: string;
   practiceAreas?: string[]; yearOfCall?: number; city?: string;
   email?: string; phone?: string; linkedin?: string;
+  following?: string[]; // ids of the NBA bodies they follow (set by /api/me/following only)
   completedMs?: number; // onboarding finished (set by the server)
   photo?: string;       // stored image id of the profile picture (set by the photo routes only)
 };
@@ -67,6 +68,8 @@ export function cleanProfile(p: unknown): Profile {
     completedMs: typeof o.completedMs === "number" && o.completedMs > 0 ? o.completedMs : undefined,
     photo: typeof o.photo === "string" && /^p[0-9a-f]{24}$/.test(o.photo) ? o.photo : undefined,
   };
+  const following = Array.isArray(o.following) ? [...new Set(o.following.filter((x): x is string => typeof x === "string" && /^[a-z0-9][a-z0-9-]{0,19}$/.test(x)))].slice(0, 60) : [];
+  if (following.length) out.following = following;
   for (const k of Object.keys(out) as (keyof Profile)[]) if (out[k] === undefined) delete out[k];
   return out;
 }

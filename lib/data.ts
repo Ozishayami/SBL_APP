@@ -224,6 +224,8 @@ export function announcementFeed(evs: SblEvent[]): Activity[] {
   }))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at).slice(0, 30).map(({ pinned: _p, ...a }) => a);
 }
 export const currentProgramme = (): Programme => ({ events, sessions, speakers, quizzes, sample: isSampleProgramme, v: programmeVersion });
+/** Where an external session is held, for labels. */
+export const platformName = (s: Pick<Session, "platform">) => s.platform === "zoom" ? "Zoom" : s.platform === "meet" ? "Google Meet" : "External link";
 export const getQuizSummary = (id: string) => quizzes.find(q => q.id === id);
 /** The quiz for a session (the most recently created if there are several). */
 export const quizForSession = (sessionId: string) => [...quizzes].reverse().find(q => q.sessionId === sessionId);

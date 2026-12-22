@@ -1,41 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { getEvent, sessions, speakersFor } from "@/lib/data";
+import { useEffect, useMemo, useState } from "react";
+import { calendarDays, openingDay } from "@/lib/calendar";
+import { events, getEvent, isSampleProgramme, platformName, sessions, speakersFor } from "@/lib/data";
+import { useProgramme } from "@/components/programme";
 import { EventMark, SampleNote, StatusPill } from "@/components/ui";
 import { BellIcon } from "@/components/icons";
 
-const DAYS = [
-  { key: "2026-12-20", d: 20, w: "Sun", m: "Dec" },
-  { key: "2026-12-21", d: 21, w: "Mon", m: "Dec" },
-  { key: "2026-12-22", d: 22, w: "Tue", m: "Dec" },
-  { key: "2027-01-08", d: 8, w: "Thu", m: "Jan" },
-  { key: "2027-01-14", d: 14, w: "Wed", m: "Jan" },
-];
-
-// Maps sample sessions onto calendar dates.
-const dateOf = (s: (typeof sessions)[number]) => {
-  if (s.eventSlug === "annual-conference") return DAYS[s.day - 1].key;
-  if (s.eventSlug === "fintech-webinar") return DAYS[0].key;
-  if (s.eventSlug === "capital-markets-clinic") return DAYS[3].key;
-  return DAYS[4].key;
-};
+const localToday = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; };
 
 export default function CalendarPage() {
-  const [sel, setSel] = useState(DAYS[0].key);
+  const { v } = useProgramme(); // re-render when the programme changes
+  const days = useMemo(() => calendarDays(events, sessions, isSampleProgramme), [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [picked, setPicked] = useState<string | null>(null);
+  const [today, setToday] = useState(""); // the phone's date: known once the page runs there
+  useEffect(() => { setToday(localToday()); }, []);
   const [reminded, setReminded] = useState<Set<string>>(new Set(["disputes"]));
-  const list = sessions.filter(s => dateOf(s) === sel).sort((a, b) => a.start.localeCompare(b.start));
+  const sel = days.some(d => d.key === picked) ? picked : openingDay(days, today);
+  const list = days.find(d => d.key === sel)?.sessions ?? [];
 
   return <main className="page">
     <header className="page-top"><h1>Calendar</h1></header>
     <div className="hscroll week">
-      {DAYS.map((d, i) => {
-        const count = sessions.filter(s => dateOf(s) === d.key).length;
-        return <button key={d.key} className={sel === d.key ? "week-day on" : "week-day"} onClick={() => setSel(d.key)}>
-          <small>{i === 0 ? "Today" : d.w}</small><b>{d.d}</b><span className="dots">{Array.from({ length: Math.min(count, 3) }).map((_, j) => <i key={j} />)}</span>
-        </button>;
-      })}
+      {days.map(d => <button key={d.key} className={sel === d.key ? "week-day on" : "week-day"} aria-pressed={sel === d.key} aria-label={`${d.w} ${d.d} ${d.m}`} onClick={() => setPicked(d.key)}>
+        <small>{d.key === today ? "Today" : `${d.w} · ${d.m}`}</small><b>{d.d}</b><span className="dots">{Array.from({ length: Math.min(d.sessions.length, 3) }).map((_, j) => <i key={j} />)}</span>
+      </button>)}
     </div>
 
     <ul className="list cal-list">
@@ -47,13 +37,14 @@ export default function CalendarPage() {
           <Link href={`/events/${ev.slug}`} className="cal-card">
             <div className="agenda-head"><span className="cal-ev"><EventMark event={ev} size={22} /><span>{ev.shortTitle}</span></span><StatusPill status={s.status} /></div>
             <strong>{s.title}</strong>
-            <small>{speakersFor(s).map(x => x.name).join(", ") || s.room} · {s.delivery === "external" ? (s.platform === "zoom" ? "Zoom" : "Google Meet") : s.room}</small>
+            <small>{speakersFor(s).map(x => x.name).join(", ") || s.room} · {s.delivery === "external" ? platformName(s) : s.room}</small>
           </Link>
-          {s.status === "upcoming" && <button className={on ? "round-btn sm on" : "round-btn sm"} aria-pressed={on} aria-label="Remind me" onClick={() => setReminded(r => { const n = new Set(r); if (on) n.delete(s.id); else n.add(s.id); return n; })}><BellIcon size={16} /></button>}
+          {/* Reminders are a design preview: nothing is sent yet, so real sessions don't offer them. */}
+          {isSampleProgramme && s.status === "upcoming" && <button className={on ? "round-btn sm on" : "round-btn sm"} aria-pressed={on} aria-label="Remind me" onClick={() => setReminded(r => { const n = new Set(r); if (on) n.delete(s.id); else n.add(s.id); return n; })}><BellIcon size={16} /></button>}
         </li>;
       })}
-      {!list.length && <li className="empty">No sessions on this day.</li>}
+      {!list.length && <li className="empty">{days.length ? "No sessions on this day." : "No dated events yet."}</li>}
     </ul>
-    <SampleNote />
+    {isSampleProgramme && <SampleNote />}
   </main>;
 }

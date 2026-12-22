@@ -28,6 +28,11 @@ function downloadIcs(e: SblEvent) {
 
 const platformName = (s: Session) => s.platform === "zoom" ? "Zoom" : s.platform === "meet" ? "Google Meet" : "external link";
 
+/** Enter or Space on a card that acts as a button (not on the links inside it). */
+const onKey = (run: () => void) => (e: React.KeyboardEvent) => {
+  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); run(); }
+};
+
 export function Programme({ slug }: { slug: string }) {
   const router = useRouter();
   const event = getEvent(slug)!;
@@ -75,7 +80,7 @@ export function Programme({ slug }: { slug: string }) {
       </div>}
     </section>
 
-    {live && <section className="live-card" onClick={() => open(live)} role="button" tabIndex={0}>
+    {live && <section className="live-card" onClick={() => open(live)} onKeyDown={onKey(() => open(live))} role="button" tabIndex={0}>
       <div className="live-card-top"><StatusPill status="live" /><span>{live.start} – {live.end} · {live.room}</span></div>
       <h3>{live.title}</h3>
       <p>{speakersFor(live).map(s => s.name).join(", ")}</p>
@@ -116,7 +121,7 @@ export function Programme({ slug }: { slug: string }) {
           return <li key={s.id} className={`agenda-item ${status}`}>
             <div className="agenda-time"><b>{s.start}</b><small>{s.end}</small></div>
             <div className="agenda-line"><i /></div>
-            <div className="agenda-body" onClick={() => open(s)} role={actionable ? "button" : undefined} tabIndex={actionable ? 0 : undefined}>
+            <div className="agenda-body" onClick={() => open(s)} onKeyDown={actionable ? onKey(() => open(s)) : undefined} role={actionable ? "button" : undefined} tabIndex={actionable ? 0 : undefined}>
               <div className="agenda-head"><span className="track">{s.track}</span><StatusPill status={status} /></div>
               <h3>{s.title}</h3>
               {s.topic && <p>{s.topic}</p>}

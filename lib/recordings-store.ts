@@ -3,7 +3,7 @@ import { appwriteEnabled, createRow, getRow, isConflict, listRows, rowId, update
 import { audioRenditionReady, getAsset, listLiveAssets, listUploadedAssets, muxConfigured, pickPlayback, playbackUrl, sessionFromPassthrough, type MuxAsset } from "@/lib/mux";
 import { transcribeUrl } from "@/lib/transcript/deepgram";
 import { packSegments, unpackSegments, type Segment } from "@/lib/transcript/model";
-import { getSession } from "@/lib/data";
+import { getEvent, getSession } from "@/lib/data";
 import { loadProgramme } from "@/lib/programme-store";
 
 /**
@@ -159,6 +159,12 @@ export async function claimTranscription(id: string): Promise<boolean> {
 export async function recordingSrc(r: StoredRecording): Promise<string | null> {
   const row = await getRec(r.id);
   return row?.playback_id ? playbackUrl({ id: row.playback_id, policy: "signed" }) : null;
+}
+
+/** Members only get recordings that are shown, linked to a session, and in a published event. Call loadProgramme() first. */
+export function visibleToMembers(r: Pick<StoredRecording, "hidden" | "sessionId">): boolean {
+  const s = !r.hidden && r.sessionId ? getSession(r.sessionId) : null;
+  return Boolean(s && getEvent(s.eventSlug)?.published !== false);
 }
 
 // ---------- Transcripts ----------

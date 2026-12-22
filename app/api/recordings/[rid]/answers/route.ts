@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { getRecordingById, getTranscript } from "@/lib/recordings-store";
+import { isOrganiser } from "@/lib/admin";
+import { loadProgramme } from "@/lib/programme-store";
+import { getRecordingById, getTranscript, visibleToMembers } from "@/lib/recordings-store";
 import { readBoard } from "@/lib/interact/store";
 import { matchQuestions, type AnswerSpot } from "@/lib/transcript/qa-match";
 import { safe } from "@/lib/interact/http";
@@ -14,10 +16,11 @@ const cache = new Map<string, AnswerSpot[]>();
  * Where each of the session's Q&A questions was answered in this recording.
  * Members only (the transcript is). No questions on the board: nothing is searched.
  */
-export const GET = safe(async (_req: Request, { params }: Ctx) => {
+export const GET = safe(async (req: Request, { params }: Ctx) => {
   const { rid } = await params;
   const rec = await getRecordingById(rid);
-  if (!rec || rec.hidden) return NextResponse.json({ error: "Unknown recording." }, { status: 404 });
+  await loadProgramme();
+  if (!rec || !(visibleToMembers(rec) || await isOrganiser(req))) return NextResponse.json({ error: "Unknown recording." }, { status: 404 });
   const headers = { "Cache-Control": "private, max-age=30" };
   if (!rec.sessionId || rec.transcriptStatus !== "ready") return NextResponse.json({ answers: [] }, { headers });
 

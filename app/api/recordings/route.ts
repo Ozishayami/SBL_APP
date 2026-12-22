@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { listRecordings, recordingSrc } from "@/lib/recordings-store";
+import { isOrganiser } from "@/lib/admin";
+import { listRecordings, recordingSrc, visibleToMembers } from "@/lib/recordings-store";
 import { getSession } from "@/lib/data";
 import { loadProgramme } from "@/lib/programme-store";
 import { safe } from "@/lib/interact/http";
@@ -7,9 +8,10 @@ import { safe } from "@/lib/interact/http";
 export const dynamic = "force-dynamic";
 
 /** Real recordings of the conference stream, with signed (members-only) playback URLs. */
-export const GET = safe(async () => {
+export const GET = safe(async (req: Request) => {
   await loadProgramme();
-  const recs = (await listRecordings()).filter(r => r.status === "ready");
+  const organiser = await isOrganiser(req);
+  const recs = (await listRecordings()).filter(r => r.status === "ready" && (organiser || visibleToMembers(r)));
   const items = await Promise.all(recs.map(async r => {
     const s = r.sessionId ? getSession(r.sessionId) : null;
     return {

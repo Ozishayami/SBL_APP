@@ -32,6 +32,7 @@ function BodyForm({ body }: { body?: Body }) {
   const { refresh } = useProgramme();
   const [name, setName] = useState(body?.name ?? "");
   const [short, setShort] = useState(body?.short ?? "");
+  const [tagline, setTagline] = useState(body?.tagline ?? "");
   const [about, setAbout] = useState(body?.about ?? "");
   const [image, setImage] = useState(body?.image ?? "");
   const [rows, setRows] = useState<Row[]>((body?.directors ?? []).map((d, key) => ({ ...d, key })));
@@ -51,7 +52,7 @@ function BodyForm({ body }: { body?: Body }) {
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setMsg(null);
     const r = await api<{ body: Body }>(body ? `/api/admin/bodies/${body.id}` : "/api/admin/bodies", {
-      method: body ? "PUT" : "POST", body: JSON.stringify({ name, short, about, image, directors: rows.map(({ key: _k, ...d }) => d) }),
+      method: body ? "PUT" : "POST", body: JSON.stringify({ name, short, tagline, about, image, directors: rows.map(({ key: _k, ...d }) => d) }),
     });
     if (r.ok) await refresh();
     setBusy(false);
@@ -77,6 +78,7 @@ function BodyForm({ body }: { body?: Body }) {
       </div>
       <label className="field"><span>Name</span><input value={name} onChange={e => setName(e.target.value)} required maxLength={100} placeholder="e.g. Section on Legal Practice" /></label>
       <label className="field"><span>Short name <small className="muted">(shown on labels)</small></span><input value={short} onChange={e => setShort(e.target.value)} required maxLength={12} placeholder="e.g. SLP" /></label>
+      <label className="field"><span>One line <small className="muted">(shown under the name)</small></span><input value={tagline} onChange={e => setTagline(e.target.value)} maxLength={120} placeholder="e.g. Litigation, advisory work and running a practice." /></label>
       <label className="field"><span>About</span><textarea rows={6} value={about} onChange={e => setAbout(e.target.value)} maxLength={3000} placeholder="What the body does and who it’s for." /></label>
     </fieldset>
     <fieldset className="form-group"><legend>Current directors</legend>

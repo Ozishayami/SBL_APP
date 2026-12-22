@@ -14,10 +14,13 @@ it("starts with the built-in list, and SBL has its logo", async () => {
   expect(await loadBodies()).toEqual(BUILT_IN_BODIES);
   expect(bodyImage(bodyOf({}))).toBe("/brand/sbl-mark.png");
 });
+it("gives every built-in body a line and an about that fit the form", () => {
+  for (const b of BUILT_IN_BODIES) { expect(b.tagline!.length).toBeLessThanOrEqual(120); expect(b.about.length).toBeGreaterThan(200); expect(b.about.length).toBeLessThanOrEqual(3000); }
+});
 it("creates a body that events can then use", async () => {
   expect((await createEvent({ title: "Too early", body: "aba" })).ok).toBe(false);
-  const r = await saveBody(null, { name: "Aba Branch", short: "Aba", about: "Law in Aba." });
-  expect(r).toEqual({ ok: true, value: { id: "aba", short: "Aba", name: "Aba Branch", about: "Law in Aba." } });
+  const r = await saveBody(null, { name: "Aba Branch", short: "Aba", tagline: "Law weeks in Aba.", about: "Law in Aba." });
+  expect(r).toEqual({ ok: true, value: { id: "aba", short: "Aba", name: "Aba Branch", tagline: "Law weeks in Aba.", about: "Law in Aba." } });
   const v = (await loadProgramme(true)).v;
   const ev = await createEvent({ title: "Aba Law Week", body: "aba" });
   expect(ev).toMatchObject({ ok: true, value: { body: "aba" } });

@@ -12,7 +12,7 @@ export default function HomePage() {
   return <main className="page">
     <header className="page-top">
       <h1>Home</h1>
-      <Link href="/notifications" className="round-btn" aria-label="Notifications"><BellIcon /><i className="badge-dot" /></Link>
+      <Link href="/notifications" className="round-btn" aria-label="Notifications"><BellIcon />{activities.some(a => a.unread) && <i className="badge-dot" />}</Link>
     </header>
     <LiveNow />
     {continueListening().length > 0 && <ContinueListening />}
@@ -33,7 +33,7 @@ function LiveNow() {
         return <Link key={s.id} href={href} className="ring-item">
           <span className="ring"><EventMark event={ev} size={64} /><span className="ring-badge">LIVE</span></span>
           <span className="ring-label">{ev.shortTitle}</span>
-          <span className="ring-sub">{s.delivery === "external" ? (s.platform === "zoom" ? "Zoom" : "Meet") : "Audio"}</span>
+          <span className="ring-sub">{s.delivery === "external" ? (s.platform === "meet" ? "Meet" : s.platform === "zoom" ? "Zoom" : "Online") : "Audio"}</span>
         </Link>;
       })}
       {events.filter(e => e.status === "upcoming").map(ev => <Link key={ev.slug} href={`/events/${ev.slug}`} className="ring-item">

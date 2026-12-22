@@ -2,11 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { events, recordings, sessions, speakers, getEvent, fmtTime } from "@/lib/data";
+import { events, isSampleProgramme, recordings, sessions, speakers, getEvent, fmtTime } from "@/lib/data";
+import { realRecordings, usePlayer } from "@/components/player";
+import { useProgramme } from "@/components/programme";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { SearchIcon } from "@/components/icons";
 
 export default function ExplorePage() {
+  useProgramme(); // re-render when the programme changes
+  usePlayer(); // and when recordings arrive
+  const allRecordings = [...realRecordings(), ...recordings].filter(r => getEvent(r.eventSlug));
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
   const conferences = events.filter(e => e.kind === "conference");
@@ -23,30 +28,30 @@ export default function ExplorePage() {
       <div className="tiles">
         <Link href="#conferences" className="tile"><b>{conferences.length}</b><span>Conferences</span></Link>
         <Link href="#webinars" className="tile"><b>{webinars.length}</b><span>Webinars</span></Link>
-        <Link href="/recordings" className="tile"><b>{recordings.length}</b><span>Recordings</span></Link>
+        <Link href="/recordings" className="tile"><b>{allRecordings.length}</b><span>Recordings</span></Link>
         <Link href="#speakers" className="tile"><b>{speakers.length}</b><span>Speakers</span></Link>
       </div>
 
-      <section className="section" id="conferences">
+      {conferences.length > 0 && <section className="section" id="conferences">
         <SectionHeader title="Conferences" />
         <div className="hscroll cards">{conferences.map(e => <EventCard key={e.slug} slug={e.slug} />)}</div>
-      </section>
+      </section>}
 
-      <section className="section" id="webinars">
+      {webinars.length > 0 && <section className="section" id="webinars">
         <SectionHeader title="Webinars" sub="Hosted on Zoom and Google Meet" />
         <div className="hscroll cards">{webinars.map(e => <EventCard key={e.slug} slug={e.slug} />)}</div>
-      </section>
+      </section>}
 
-      <section className="section">
+      {allRecordings.length > 0 && <section className="section">
         <SectionHeader title="Recordings" href="/recordings" />
-        <ul className="list">{recordings.slice(0, 3).map(r => {
+        <ul className="list">{allRecordings.slice(0, 3).map(r => {
           const ev = getEvent(r.eventSlug)!;
           return <li key={r.id}><Link href={`/listen/${r.id}`} className="row">
             <EventMark event={ev} size={44} />
             <span className="row-body"><strong>{r.title}</strong><span className="row-text">{ev.shortTitle} · {fmtTime(r.durationSec)}</span></span>
           </Link></li>;
         })}</ul>
-      </section>
+      </section>}
 
       <section className="section" id="speakers">
         <SectionHeader title="Speakers" />
@@ -54,7 +59,7 @@ export default function ExplorePage() {
           <Avatar speaker={s} size={64} /><strong>{s.name}</strong><small>{s.role}</small>
         </Link>)}</div>
       </section>
-      <SampleNote />
+      {isSampleProgramme && <SampleNote />}
     </>}
   </main>;
 }

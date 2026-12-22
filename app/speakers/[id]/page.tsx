@@ -1,14 +1,18 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { getEvent, getSpeaker, isSampleProgramme, sessions } from "@/lib/data";
-import { loadProgramme } from "@/lib/programme-store";
+import { COOKIE, verifySession } from "@/lib/auth/session";
+import { isSampleProgramme } from "@/lib/data";
+import { forViewer, loadProgramme } from "@/lib/programme-store";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, LinkedInIcon } from "@/components/icons";
 
 export default async function SpeakerPage({ params }: { params: Promise<{ id: string }> }) {
-  await loadProgramme();
+  // Members see neither draft events nor people who only speak at them.
+  const organiser = (await verifySession((await cookies()).get(COOKIE)?.value))?.r === "organiser";
+  const { events, sessions, speakers } = forViewer(await loadProgramme(), organiser);
   const { id } = await params;
-  const sp = getSpeaker(id);
+  const sp = speakers.find(s => s.id === id);
   if (!sp) notFound();
   const theirs = sessions.filter(s => s.speakerIds.includes(id));
   return <main className="page">
@@ -24,7 +28,7 @@ export default async function SpeakerPage({ params }: { params: Promise<{ id: st
     <section className="section">
       <SectionHeader title="Sessions" />
       <ul className="list">{theirs.map(s => {
-        const ev = getEvent(s.eventSlug)!;
+        const ev = events.find(e => e.slug === s.eventSlug)!;
         return <li key={s.id}><Link href={`/events/${ev.slug}`} className="row">
           <EventMark event={ev} size={44} />
           <span className="row-body"><span className="row-title"><strong>{s.title}</strong><StatusPill status={s.status} /></span><span className="row-text">{ev.shortTitle} · {s.start}</span></span>

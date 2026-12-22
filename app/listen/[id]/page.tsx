@@ -58,7 +58,7 @@ export default function PlayerPage() {
   const realLive = live && captions.active; // real captions from the venue; otherwise sample text
   const clock = realLive ? captions.end : source.sample ? p.position % SAMPLE_LOOP : p.position;
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
-  const labelled = useLabelledSegments(realLive ? captions.segments : live ? stateAt(REPLAY, clock) : source.segments, labels);
+  const labelled = useLabelledSegments(realLive ? captions.segments : live && source.sample ? stateAt(REPLAY, clock) : source.segments, labels);
   const { refresh } = useProgramme();
   useEffect(() => { // live: pick up slides as soon as organisers make them live
     if (!live) return;
@@ -172,7 +172,7 @@ export default function PlayerPage() {
       {current && currentSpeaker ? <>
         <div className="peek-speaker"><Avatar speaker={currentSpeaker} size={22} /><span>{currentSpeaker.name}</span></div>
         <PeekText words={current.words} clock={clock} />
-      </> : <p>Waiting for the speaker…</p>}
+      </> : <p>{live ? "Waiting for the speaker…" : "The transcript appears here once it's ready."}</p>}
     </Link>
 
     {toast && <div className="hl-toast bottom" role="status">{toast}{toast.startsWith("Moment") && <Link href="/profile?tab=bookmarks">View</Link>}</div>}

@@ -56,7 +56,7 @@ export default function TranscriptPage() {
   const loop = source.sample ? Math.floor(p.position / SAMPLE_LOOP) * SAMPLE_LOOP : 0;
   const clock = realLive ? captions.end : p.position - loop;
 
-  const raw = useMemo(() => realLive ? captions.segments : live ? stateAt(REPLAY, clock) : source.segments, [realLive, captions.segments, live, clock, source.segments]);
+  const raw = useMemo(() => realLive ? captions.segments : live && source.sample ? stateAt(REPLAY, clock) : source.segments, [realLive, captions.segments, live, clock, source.segments, source.sample]);
   const { labels } = useSpeakerLabels(track?.session.id, live ? 10000 : 0);
   const labelled = useLabelledSegments(raw, labels);
   const segments = labelled.segments;
@@ -278,6 +278,6 @@ export default function TranscriptPage() {
       <div className="tx-dock-text"><strong>{fmtTime(p.position)}</strong><small>{live ? "Live captions" : `of ${fmtTime(track.duration)}`}</small></div>
       <button className="round-btn ghost" aria-label="Download subtitles (WebVTT)" title="Download subtitles (.vtt)" onClick={exportVtt} disabled={live}><ShareIcon size={20} /></button>
     </footer>
-    {((live && !realLive) || (!live && source.sample)) && <p className="sample-note">Sample transcript. Live captions appear here when organisers start captions at the venue.</p>}
+    {source.sample && !realLive && <p className="sample-note">Sample transcript. Live captions appear here when organisers start captions at the venue.</p>}
   </main>;
 }

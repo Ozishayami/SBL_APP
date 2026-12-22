@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { sampleSegments } from "@/lib/data";
+import { isSampleProgramme, sampleSegments } from "@/lib/data";
 import type { Segment } from "@/lib/transcript/model";
 import { isReal, type Track } from "./player";
 
@@ -12,10 +12,12 @@ export type TranscriptSource = {
 };
 
 const cache = new Map<string, Segment[]>();
+const NOTHING: TranscriptSource = { segments: [], sample: false, status: "none" };
 
 /**
  * Transcript for a track: the stored Deepgram transcript for real recordings,
- * sample text otherwise (sample recordings, and live until the live worker is connected).
+ * sample text while the sample programme is showing. A real session without a transcript gets nothing:
+ * members must never see made-up text under a real speaker's name.
  */
 export function useTrackTranscript(track: Track | null): TranscriptSource {
   const real = isReal(track?.recording);
@@ -37,6 +39,6 @@ export function useTrackTranscript(track: Track | null): TranscriptSource {
     return () => { live = false; };
   }, [id]);
 
-  if (!real) return { segments: sampleSegments, sample: true, status: "ready" };
+  if (!real) return isSampleProgramme ? { segments: sampleSegments, sample: true, status: "ready" } : NOTHING;
   return state;
 }

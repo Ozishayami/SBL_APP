@@ -13,9 +13,11 @@ import { useTrackTranscript } from "@/components/transcript-source";
 import { useProgramme } from "@/components/programme";
 import { GuestForm } from "@/components/guest-form";
 
+const NONE: typeof sampleSegments = [];
+
 /**
  * Organiser: name detected voices and fix individual segments.
- * Uses the sample transcript until the live Deepgram worker feeds real segments.
+ * Works on the session's recording; the sample transcript only shows with the sample programme.
  */
 export default function SpeakerLabelsPage() {
   const { id } = useParams<{ id: string }>();
@@ -29,11 +31,11 @@ export default function SpeakerLabelsPage() {
   const labels = draft ?? remote;
   const dirty = draft !== null;
 
-  // Latest real recording of this session, else the sample transcript.
+  // Latest real recording of this session.
   const { catalogueVersion } = usePlayer();
   const realRec = useMemo(() => realRecordings().find(r => r.sessionId === id), [id, catalogueVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const source = useTrackTranscript(realRec ? resolveTrack(realRec.id) : null);
-  const raw = realRec ? source.segments : sampleSegments;
+  const raw = realRec ? source.segments : isSampleProgramme ? sampleSegments : NONE;
   const detected = useMemo(() => detectedSpeakers(raw), [raw]);
   const labelled = useLabelledSegments(raw, labels);
 
@@ -84,6 +86,7 @@ export default function SpeakerLabelsPage() {
 
     <section className="section">
       <div className="section-head"><h2>Detected voices</h2><p>The transcript tells voices apart but not who they are. Pick a speaker, type a name, or add someone new to this event.</p></div>
+      {!raw.length && <p className="empty">{realRec ? "The transcript isn't ready yet." : "This session has no recording yet. Upload one, then name the voices here."}</p>}
       <ul className="voice-list">
         {detected.map(d => {
           const current = d.index === null ? undefined : labels.speakers[String(d.index)];

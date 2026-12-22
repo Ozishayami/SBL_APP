@@ -153,11 +153,9 @@ export async function readGame(quizId: string): Promise<Game> {
   const gm = structuredClone(await cached(`quiz:${quizId}`, () => loadGame(quizId)));
   const phase = gm.phase;
   tick(gm);
-  if (gm.phase !== phase) {
-    rebuildScores(gm);
-    // Idempotent: any instance may write the same auto-reveal.
-    updateRow("quiz_games", quizId, { phase: gm.phase }).then(() => invalidate(`quiz:${quizId}`)).catch(console.error);
-  }
+  // The auto-reveal follows from ends_ms on every read, so it is not written back: this copy
+  // may be stale, and writing it could reveal a question the host has only just opened.
+  if (gm.phase !== phase) rebuildScores(gm);
   return gm;
 }
 

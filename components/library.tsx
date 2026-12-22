@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useLayoutEffect, useRef } from "react";
 import { BODIES, bodyImage, ownerLabel, type Body } from "@/lib/bodies";
 import { events, fmtTime, getEvent, getSession, recordings, sessions, type Recording, type SblEvent, type Session } from "@/lib/data";
 import { allTopics, library, topicId, type Paper, type Scope } from "@/lib/library";
@@ -84,8 +85,10 @@ export const BodyMark = ({ body, size = 44 }: { body: Body; size?: number }) => 
   : <span className="mark" style={{ width: size, height: size, fontSize: size * Math.min(0.32, 1.2 / body.short.length) }}>{body.short}</span>;
 
 export function BodyTiles() {
-  const followed = useFollowing() ?? [];
-  return <div className="hscroll cards">{bodiesToBrowse(followed).map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{followed.includes(b.id) && "Following · "}{bodyCounts(b.id).label}</small></Link>)}</div>;
+  const followed = useFollowing() ?? [], row = useRef<HTMLDivElement>(null), order = followed.join();
+  // Followed bodies arrive after the page and move to the front; the browser would keep the old first tile in view.
+  useLayoutEffect(() => { if (row.current) row.current.scrollLeft = 0; }, [order]);
+  return <div className="hscroll cards" ref={row}>{bodiesToBrowse(followed).map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{followed.includes(b.id) && "Following · "}{bodyCounts(b.id).label}</small></Link>)}</div>;
 }
 export const TopicChips = () => <div className="topic-chips">{allTopics(events, sessions).map(a => <Link key={a} href={`/topics/${topicId(a)}`} className="chip">{a}</Link>)}</div>;
 

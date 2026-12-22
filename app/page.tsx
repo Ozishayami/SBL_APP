@@ -4,6 +4,7 @@ import Link from "next/link";
 import { activities, events, getEvent, getSession, isSampleProgramme, liveSessions, sessions, fmtTime, type Activity, type Session } from "@/lib/data";
 import { library, upcomingEvents } from "@/lib/library";
 import { BodyTiles, DeckCard, EventCard, PaperRow, RecordingRow, recordingsIn, TopicChips } from "@/components/library";
+import { useNotices } from "@/components/notices";
 import { useProgramme } from "@/components/programme";
 import { continueListening, progressOf, usePlayer } from "@/components/player";
 import { EventMark, SectionHeader, SampleNote } from "@/components/ui";
@@ -14,6 +15,7 @@ const NEW_RECORDINGS = 5;
 export default function HomePage() {
   useProgramme(); // re-render when the programme changes
   usePlayer(); // and when recordings arrive or play
+  const news = useNotices()?.some(n => n.unread);
   const live = liveSessions().filter(s => getEvent(s.eventSlug));
   const started = continueListening();
   const { events: published, decks, papers } = library(events, sessions);
@@ -22,7 +24,7 @@ export default function HomePage() {
   return <main className="page">
     <header className="page-top">
       <h1>Home</h1>
-      <Link href="/notifications" className="round-btn" aria-label="Notifications"><BellIcon />{activities.some(a => a.unread) && <i className="badge-dot" />}</Link>
+      <Link href="/notifications" className="round-btn" aria-label={news ? "Notifications, new" : "Notifications"}><BellIcon />{(news || activities.some(a => a.unread)) && <i className="badge-dot" />}</Link>
     </header>
     {live.length > 0 && <LiveNow live={live} />}
     {started.length > 0 && <ContinueListening />}

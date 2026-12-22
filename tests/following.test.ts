@@ -19,11 +19,11 @@ it("follows and unfollows bodies on the member's own account", async () => {
   expect((await call(PUT, { id: "ylf", on: true })).data.following).toEqual(["sbl", "ylf"]);
   expect((await call(PUT, { id: "nope", on: true })).status).toBe(400);
   await PUT_ME(req({ profile: { title: "Partner", following: ["x"] } })); // editing the profile leaves follows alone
-  expect((await getMember(uid))!.profile).toEqual({ title: "Partner", following: ["sbl", "ylf"] });
+  expect((await getMember(uid))!.profile).toMatchObject({ title: "Partner", following: ["sbl", "ylf"] });
   await call(PUT, { id: "sbl", on: false });
   await call(PUT, { id: "ylf", on: false });
   expect((await call(GET)).data.following).toEqual([]);
 });
 it("keeps only well-formed ids", () => {
-  expect(cleanProfile({ following: ["sbl", "sbl", "<x>", 3] })).toEqual({ following: ["sbl"] });
+  expect(cleanProfile({ following: ["sbl", "sbl", "<x>", 3] })).toEqual({ following: ["sbl"], followSince: { sbl: 0 } });
 });

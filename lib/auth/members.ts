@@ -39,6 +39,8 @@ export type Profile = {
   practiceAreas?: string[]; yearOfCall?: number; city?: string;
   email?: string; phone?: string; linkedin?: string;
   following?: string[]; // ids of the NBA bodies they follow (set by /api/me/following only)
+  followSince?: Record<string, number>; // when they followed each one: only later news is theirs
+  noticesSeenMs?: number; // newest notice they have opened (set by /api/me/notices only)
   completedMs?: number; // onboarding finished (set by the server)
   photo?: string;       // stored image id of the profile picture (set by the photo routes only)
 };
@@ -69,7 +71,12 @@ export function cleanProfile(p: unknown): Profile {
     photo: typeof o.photo === "string" && /^p[0-9a-f]{24}$/.test(o.photo) ? o.photo : undefined,
   };
   const following = Array.isArray(o.following) ? [...new Set(o.following.filter((x): x is string => typeof x === "string" && /^[a-z0-9][a-z0-9-]{0,19}$/.test(x)))].slice(0, 60) : [];
-  if (following.length) out.following = following;
+  if (following.length) {
+    out.following = following;
+    const at = (o.followSince && typeof o.followSince === "object" ? o.followSince : {}) as Record<string, unknown>;
+    out.followSince = Object.fromEntries(following.map(id => [id, typeof at[id] === "number" ? at[id] as number : 0]));
+  }
+  if (typeof o.noticesSeenMs === "number" && o.noticesSeenMs > 0) out.noticesSeenMs = o.noticesSeenMs;
   for (const k of Object.keys(out) as (keyof Profile)[]) if (out[k] === undefined) delete out[k];
   return out;
 }

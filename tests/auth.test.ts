@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { signSession, verifySession } from "../lib/auth/session";
+import { cookieFrom, COOKIE, signSession, verifySession } from "../lib/auth/session";
 import { authenticate, checkPassword, createMember, generatePassword, hashPassword, listMembers, updateMember, validUsername } from "../lib/auth/members";
 import { safeNext } from "../middleware";
 
@@ -21,6 +21,9 @@ describe("session cookie", () => {
     expect(await verifySession(`${forged}.${sig}`)).toBeNull();
     expect(await verifySession(c.slice(0, -2) + "xx")).toBeNull();
     expect(await verifySession("garbage")).toBeNull();
+  });
+  it("treats a malformed cookie as signed out", () => {
+    expect(cookieFrom(new Request("https://x.test", { headers: { cookie: `${COOKIE}=%E0%A4%A` } }))).toBeUndefined();
   });
   it("rejects expired sessions", async () => {
     expect(await verifySession(await signSession({ ...base, exp: Date.now() - 1 }))).toBeNull();

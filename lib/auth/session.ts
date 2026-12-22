@@ -77,7 +77,9 @@ export function cookieFrom(req: Request): string | undefined {
   const raw = req.headers.get("cookie") ?? "";
   for (const part of raw.split(/;\s*/)) {
     const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i) === COOKIE) return decodeURIComponent(part.slice(i + 1));
+    if (i > 0 && part.slice(0, i) === COOKIE) {
+      try { return decodeURIComponent(part.slice(i + 1)); } catch { return undefined; } // malformed: treat as signed out
+    }
   }
   return undefined;
 }

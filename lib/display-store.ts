@@ -1,5 +1,5 @@
 import "server-only";
-import { appwriteEnabled, getRow, upsertRow, type Row } from "@/lib/appwrite";
+import { appwriteEnabled, getRow, rowId, upsertRow, type Row } from "@/lib/appwrite";
 
 /**
  * What the venue screen shows for a session, set by an organiser and read by
@@ -13,13 +13,15 @@ export const MODES: DisplayMode[] = ["slides", "qa", "quiz", "poll", "blank"];
 const DEFAULT: DisplayState = { mode: "slides", slide: 0, updatedMs: 0 };
 const mem = new Map<string, DisplayState>();
 const cache = new Map<string, { at: number; v: DisplayState }>();
-const key = (sessionId: string) => `display_${sessionId}`.slice(0, 36);
+// Appwrite row ids are at most 36 characters. Longer keys are hashed: cutting them would drop the
+// unique end of the session id, and two sessions with similar titles would share one screen.
+export const displayKey = (sessionId: string) => { const k = `display_${sessionId}`; return k.length <= 36 ? k : rowId("display", sessionId); };
 
 export async function getDisplay(sessionId: string): Promise<DisplayState> {
   if (!appwriteEnabled()) return mem.get(sessionId) ?? DEFAULT;
   const c = cache.get(sessionId);
   if (c && Date.now() - c.at < 700) return c.v;
-  const row = await getRow<Row & { value: string }>("app_settings", key(sessionId));
+  const row = await getRow<Row & { value: string }>("app_settings", displayKey(sessionId));
   const v = row ? { ...DEFAULT, ...JSON.parse(row.value) as Partial<DisplayState> } : DEFAULT;
   cache.set(sessionId, { at: Date.now(), v });
   return v;
@@ -32,7 +34,7 @@ export async function setDisplay(sessionId: string, patch: { mode?: DisplayMode;
     slide: patch.slide === undefined || !Number.isFinite(patch.slide) ? Math.min(cur.slide, Math.max(0, slideCount - 1)) : Math.max(0, Math.min(Math.floor(patch.slide), Math.max(0, slideCount - 1))),
     updatedMs: Date.now(),
   };
-  if (appwriteEnabled()) await upsertRow("app_settings", key(sessionId), { value: JSON.stringify(next), updated_ms: next.updatedMs });
+  if (appwriteEnabled()) await upsertRow("app_settings", displayKey(sessionId), { value: JSON.stringify(next), updated_ms: next.updatedMs });
   else mem.set(sessionId, next);
   cache.set(sessionId, { at: Date.now(), v: next });
   return next;

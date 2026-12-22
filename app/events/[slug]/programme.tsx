@@ -3,27 +3,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { addToPhoneCalendar, saveFile, shareLink } from "@/lib/native";
 import { agoLabel, getEvent, isSampleProgramme, sessionsFor, speakersFor, speakers as allSpeakers, type SblEvent, type Session, quizForSession } from "@/lib/data";
 import { realRecordings, usePlayer } from "@/components/player";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";
 
 /** All-day calendar entry for the event's dates (.ics works with Apple, Google and Outlook calendars). */
-function downloadIcs(e: SblEvent) {
+async function addToCalendar(e: SblEvent) {
   const isos = e.days.map(d => d.iso).filter((x): x is string => Boolean(x)).sort();
   if (!isos.length) return;
   const end = new Date(isos[isos.length - 1]! + "T00:00:00Z"); end.setUTCDate(end.getUTCDate() + 1);
+  const location = [e.venue, e.address].filter(Boolean).join(", "), description = e.description.slice(0, 500);
+  if (await addToPhoneCalendar({ title: e.title, location, description, beginMs: Date.parse(isos[0]! + "T00:00:00Z"), endMs: end.getTime() })) return;
   const d = (x: string) => x.replace(/-/g, "");
   const esc = (t: string) => t.replace(/[\\;,]/g, m => "\\" + m).replace(/\n/g, "\\n");
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NBA-SBL//App//EN", "BEGIN:VEVENT",
     `UID:${e.slug}@nbasbl-app`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
     `DTSTART;VALUE=DATE:${d(isos[0]!)}`, `DTEND;VALUE=DATE:${d(end.toISOString().slice(0, 10))}`,
-    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc([e.venue, e.address].filter(Boolean).join(", "))}`,
-    `DESCRIPTION:${esc(e.description.slice(0, 500))}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
-  a.download = `${e.slug}.ics`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc(location)}`,
+    `DESCRIPTION:${esc(description)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  await saveFile(`${e.slug}.ics`, ics, "text/calendar");
 }
 
 const platformName = (s: Session) => s.platform === "zoom" ? "Zoom" : s.platform === "meet" ? "Google Meet" : "external link";
@@ -62,7 +62,7 @@ export function Programme({ slug }: { slug: string }) {
   return <main className="page">
     <header className="page-top compact">
       <button className="round-btn" onClick={() => router.back()} aria-label="Back"><ChevronLeft /></button>
-      <button className="round-btn" aria-label="Share" onClick={() => { const url = window.location.href; if (navigator.share) navigator.share({ title: event.title, url }).catch(() => null); else navigator.clipboard?.writeText(url); }}><ShareIcon size={20} /></button>
+      <button className="round-btn" aria-label="Share" onClick={() => shareLink(event.title, window.location.href)}><ShareIcon size={20} /></button>
     </header>
 
     <section className="event-hero">
@@ -76,7 +76,7 @@ export function Programme({ slug }: { slug: string }) {
         <button className="btn">Add to calendar</button>
       </div> : over ? <span className="state-tag ended">This event has ended{all.some(s => replayOf(s)) ? " · recordings below" : ""}</span> : <div className="hero-actions">
         {event.registrationUrl && <a className="btn primary" href={event.registrationUrl} target="_blank" rel="noopener noreferrer">Register</a>}
-        {event.days.some(d => d.iso) && <button className="btn" onClick={() => downloadIcs(event)}>Add to calendar</button>}
+        {event.days.some(d => d.iso) && <button className="btn" onClick={() => addToCalendar(event)}>Add to calendar</button>}
       </div>}
     </section>
 

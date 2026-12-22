@@ -1070,7 +1070,7 @@ a.sponsor { color: var(--text); }
    Separate from the member app's phone layout. */
 .shell.admin-shell { max-width: none; background: var(--admin-bg); }
 .shell.admin-shell .screen { padding-bottom: 0; }
-:root { --admin-bg: #f4f6fa; --admin-panel: #ffffff; --admin-side: 232px; --admin-top: 56px; }
+:root { --admin-bg: #f4f6fa; --admin-panel: #ffffff; --admin-side: 232px; --admin-top: calc(56px + env(safe-area-inset-top, 0px)); }
 @media (prefers-color-scheme: dark) { :root { --admin-bg: #0b0d12; --admin-panel: #13161d; } }
 
 .admin { min-height: 100dvh; display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; background: var(--admin-bg); }

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NBA-SBL</title>
+<style>
+  body { margin: 0; min-height: 100vh; box-sizing: border-box; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #fff; color: #0d1226; text-align: center; padding: 24px; }
+  @media (prefers-color-scheme: dark) { body { background: #0a0b10; color: #f2f4f8; } }
+  img { width: 88px; height: 88px; border-radius: 20px; background: #fff; }
+  h1 { font-size: 22px; margin: 18px 0 6px; } p { color: #747b93; margin: 0 0 20px; }
+  a { display: inline-block; line-height: 48px; padding: 0 24px; border-radius: 24px; background: #1a2b6d; color: #fff; font-weight: 600; text-decoration: none; }
+</style></head>
+<body><main><img src="icon.png" alt=""><h1>Can't reach NBA-SBL</h1><p>Check your connection, then try again.</p><a id="retry" href="https://sblapp-alpha.vercel.app/">Try again</a></main>
+<script>addEventListener("online", function () { document.getElementById("retry").click(); });</script></body></html>

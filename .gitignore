@@ -8,3 +8,8 @@ out/
 *.tsbuildinfo
 .DS_Store
 /public/pdfjs/
+
+# Android signing keys: never commit
+*.jks
+*.keystore
+android/keystore.properties

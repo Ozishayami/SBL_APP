@@ -12,6 +12,7 @@ import { resolveTrack, usePlayer } from "@/components/player";
 import { useTrackTranscript } from "@/components/transcript-source";
 import { Avatar } from "@/components/ui";
 import { useHighlights } from "@/components/bookmarks";
+import { saveFile } from "@/lib/native";
 import { highlightAt } from "@/lib/bookmarks";
 import { ChevronDown, ChevronLeft, ChevronRight, PauseIcon, PlayIcon, SearchIcon, ShareIcon, XIcon } from "@/components/icons";
 
@@ -189,10 +190,7 @@ export default function TranscriptPage() {
 
   const exportVtt = () => {
     const vtt = toWebVTT(segments, { speakerName: i => displayFor(labelled.who(i)).name });
-    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `${track.session.id}.vtt` });
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(`${track.session.id}.vtt`, vtt, "text/vtt").catch(() => setToast("Couldn't save the subtitles."));
   };
 
   return <main className="transcript">

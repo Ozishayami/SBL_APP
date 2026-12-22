@@ -178,3 +178,28 @@ Appwrite Cloud project **NBA SBL App** (Frankfurt), database `sbl`. Full schema:
 The site is an installable web app (`app/manifest.ts`, icons in `public/icons`, `public/sw.js`). The service worker only shows `offline.html` when there's no connection; it caches no member content.
 - **Android / Chrome / Edge:** menu → *Install app* (or the install prompt in the address bar).
 - **iPhone / iPad (Safari):** Share → *Add to Home Screen*.
+
+## Android app (Capacitor)
+
+`android/` is a native shell around the deployed site (`server.url` in `capacitor.config.ts`, now `https://sblapp-alpha.vercel.app`). The site needs its server for sign-in and data, so it isn't bundled: **deploying the site updates the app**, and the app itself only needs rebuilding when something in `android/`, `mobile/` or `capacitor.config.ts` changes. `mobile/www/index.html` is the page shown when the site can't be reached.
+
+What the shell adds (the site uses it through `lib/native.ts`):
+- Audio keeps playing with the phone locked, with a notification and Pause button (`PlaybackService.java`).
+- "Add to calendar" opens the phone's calendar; Share and the subtitles download use the share sheet.
+- Back button, splash screen, icons, and links to other sites open outside the app.
+
+Live captions at the venue are not supported in the app (it doesn't ask for the microphone): use a laptop browser.
+
+**Build.** Needs JDK 21 and the Android SDK (Android Studio installs both). Then:
+
+```
+npm ci
+npm run android:apk    # android/app/build/outputs/apk/debug/app-debug.apk
+npm run android:open   # or open it in Android Studio
+```
+
+To test against another deployment: `CAP_SERVER_URL=https://<preview>.vercel.app npm run android:apk`.
+
+**Changing the address.** Update `capacitor.config.ts` and the "Try again" link in `mobile/www/index.html`, then rebuild and release. Do this before publishing if the app will move to its own domain.
+
+**Google Play.** In Android Studio: Build → Generate Signed App Bundle. Keep the signing key safe and out of git (`*.jks` and `*.keystore` are ignored). Raise `versionCode` in `android/app/build.gradle` for every upload. The app id `org.nbasbl.app` can't be changed after the first release.

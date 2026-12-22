@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NBA-SBL</string>
+    <string name="title_activity_main">NBA-SBL</string>
+    <string name="playback_channel">Audio playback</string>
+    <string name="playback_playing">Playing</string>
+    <string name="playback_pause">Pause</string>
+    <string name="package_name">org.nbasbl.app</string>
+    <string name="custom_url_scheme">org.nbasbl.app</string>
+</resources>

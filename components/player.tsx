@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { NATIVE_PAUSE, reportPlayback } from "@/lib/native";
 import { getRecording, getSession, isSampleProgramme, recordings, type Session, type Recording } from "@/lib/data";
 
 /** A real recording of the conference stream (from /api/recordings). */
@@ -195,6 +196,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // reconnected, which carries on by itself; fail() gives up after a few tries.
     if (playing) a.play().catch((e: Error) => { if (e.name === "NotAllowedError") setPlaying(false); }); else a.pause();
   }, [playing, srcKey]);
+  // Android app: keep running in the background while real audio plays; Pause in its notification pauses here.
+  const nowPlaying = playing && srcKey ? track?.title ?? "" : null;
+  useEffect(() => { reportPlayback(nowPlaying); }, [nowPlaying]);
+  useEffect(() => {
+    const pause = () => setPlaying(false);
+    window.addEventListener(NATIVE_PAUSE, pause);
+    return () => window.removeEventListener(NATIVE_PAUSE, pause);
+  }, []);
   // Loading a source resets playbackRate to defaultPlaybackRate, so set both. A live broadcast always
   // plays at normal speed: faster would keep running out of audio.
   const speed = isLive ? 1 : rate;

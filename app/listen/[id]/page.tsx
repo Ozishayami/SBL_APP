@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor, quizForSession } from "@/lib/data";
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
+import { readAlongTop } from "@/lib/read-along";
 import { toParagraphs } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
 
@@ -171,7 +172,7 @@ export default function PlayerPage() {
       <div className="peek-head"><strong>{live ? "Live transcript" : "Transcript"}</strong><span>Open <ChevronRight size={14} /></span></div>
       {current && currentSpeaker ? <>
         <div className="peek-speaker"><Avatar speaker={currentSpeaker} size={22} /><span>{currentSpeaker.name}</span></div>
-        <PeekText words={current.words} clock={clock} />
+        <PeekText key={current.start} words={current.words} clock={clock} />
       </> : <p>{live ? "Waiting for the speaker…" : "The transcript appears here once it's ready."}</p>}
     </Link>
 
@@ -185,14 +186,15 @@ export default function PlayerPage() {
 /** The transcript preview reads along with the audio: spoken words light up and the box scrolls with them. */
 function PeekText({ words, clock }: { words: { text: string; start: number }[]; clock: number }) {
   const box = useRef<HTMLDivElement | null>(null);
+  const goal = useRef(0); // where the box is heading: a smooth scroll restarted on every word never arrives
   const now = words.reduce((acc, w, j) => w.start <= clock ? j : acc, -1);
   useEffect(() => {
     const b = box.current; const el = b?.querySelector<HTMLElement>("span.now");
-    if (!b || !el) { if (b && now < 0) b.scrollTop = 0; return; }
+    if (!b || !el) { if (b && now < 0) b.scrollTop = goal.current = 0; return; }
     const line = parseFloat(getComputedStyle(el).lineHeight) || 22;
-    const target = el.offsetTop - b.offsetTop - line; // keep the spoken line second from the top
-    if (Math.abs(b.scrollTop - target) > line / 2) b.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
-  }, [now, words]);
+    const top = readAlongTop(el.getBoundingClientRect().top, b.getBoundingClientRect().top, b.scrollTop, line);
+    if (Math.abs(goal.current - top) > line / 2) { goal.current = top; b.scrollTo({ top, behavior: "smooth" }); }
+  }, [now, words.length]);
   return <div className="peek-text" ref={box}><p>{words.map((w, j) => <span key={j} className={j === now ? "now spoken" : j < now ? "spoken" : undefined}>{w.text} </span>)}</p></div>;
 }
 

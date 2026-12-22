@@ -1244,9 +1244,9 @@ a.sponsor { color: var(--text); }
 .player-meta .desc { color: var(--text-2); margin-top: 6px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .player-meta .desc.open { -webkit-line-clamp: unset; display: block; }
 /* Transcript preview reads along */
-.peek-text { max-height: calc(1.5em * 4); overflow: hidden; position: relative; font-size: 15px; line-height: 1.5;
+.peek-text { height: calc(1.5em * 4); overflow: hidden; position: relative; font-size: 15px; line-height: 1.5;
   -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
-.peek .peek-text p { display: block; -webkit-line-clamp: unset; overflow: visible; padding: .4em 0; color: var(--muted); }
+.peek .peek-text p { display: block; -webkit-line-clamp: unset; overflow: visible; padding: .8em 0 1.6em; color: var(--muted); }
 .peek-text span { transition: color .25s; }
 .peek-text span.spoken { color: var(--text); }
 .peek { margin-top: 22px; }

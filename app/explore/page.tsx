@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { events, isSampleProgramme, recordings, sessions, speakers, getEvent, fmtTime } from "@/lib/data";
 import { realRecordings, usePlayer } from "@/components/player";
 import { useProgramme } from "@/components/programme";
@@ -9,6 +9,7 @@ import { Avatar, EventMark, SampleNote, SectionHeader } from "@/components/ui";
 import { BODIES, bodyOf, ownerLabel } from "@/lib/bodies";
 import { topicId, topicsIn } from "@/lib/library";
 import { bodiesWithContent, BodyMark, bodyCounts, EventCard } from "@/components/library";
+import { SaidResults, useSaid } from "@/components/transcript-search";
 import { SearchIcon } from "@/components/icons";
 
 export default function ExplorePage() {
@@ -16,6 +17,9 @@ export default function ExplorePage() {
   usePlayer(); // and when recordings arrive
   const allRecordings = [...realRecordings(), ...recordings].filter(r => getEvent(r.eventSlug));
   const [q, setQ] = useState("");
+  // The search stays in the address, so Back from a result returns to it.
+  useEffect(() => { setQ(new URLSearchParams(window.location.search).get("q") ?? ""); }, []);
+  const search = (v: string) => { setQ(v); window.history.replaceState(null, "", v.trim() ? `/explore?q=${encodeURIComponent(v.trim())}` : "/explore"); };
   const term = q.trim().toLowerCase();
   const conferences = events.filter(e => e.kind === "conference");
   const webinars = events.filter(e => e.kind === "webinar");
@@ -26,7 +30,7 @@ export default function ExplorePage() {
     <header className="page-top"><h1>Explore</h1></header>
     <label className="search">
       <SearchIcon size={18} />
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Events, sessions, speakers, topics" aria-label="Search" />
+      <input value={q} onChange={e => search(e.target.value)} placeholder="Search titles, speakers and what was said" aria-label="Search" maxLength={100} enterKeyHint="search" />
     </label>
 
     {term ? <SearchResults term={term} /> : <>
@@ -84,11 +88,18 @@ function SearchResults({ term }: { term: string }) {
   const bo = BODIES.filter(b => `${b.short} ${b.name}`.toLowerCase().includes(term));
   const se = sessions.filter(s => `${s.title} ${s.topic} ${(s.areas ?? []).join(" ")}`.toLowerCase().includes(term));
   const sp = speakers.filter(s => `${s.name} ${s.role}`.toLowerCase().includes(term));
-  if (!bo.length && !ev.length && !se.length && !sp.length) return <p className="empty">No results for “{term}”.</p>;
-  return <ul className="list">
+  const said = useSaid(term);
+  const titles = bo.length + ev.length + se.length + sp.length;
+  return <>
+    {titles > 0 && <ul className="list">
     {bo.map(b => <li key={b.id}><Link href={`/bodies/${b.id}`} className="row"><BodyMark body={b} size={40} /><span className="row-body"><strong>{b.name}</strong><span className="row-text">NBA body · {bodyCounts(b.id).label}</span></span></Link></li>)}
     {ev.map(e => <li key={e.slug}><Link href={`/events/${e.slug}`} className="row"><EventMark event={e} size={40} /><span className="row-body"><strong>{e.title}</strong><span className="row-text">Event · {e.dateLabel}</span></span></Link></li>)}
     {se.map(s => { const e = getEvent(s.eventSlug)!; return <li key={s.id}><Link href={`/events/${e.slug}`} className="row"><EventMark event={e} size={40} /><span className="row-body"><strong>{s.title}</strong><span className="row-text">Session · {e.shortTitle} · {s.start}</span></span></Link></li>; })}
     {sp.map(s => <li key={s.id}><Link href={`/speakers/${s.id}`} className="row"><Avatar speaker={s} size={40} /><span className="row-body"><strong>{s.name}</strong><span className="row-text">Speaker · {s.role}</span></span></Link></li>)}
-  </ul>;
+    </ul>}
+    {said.hits.length > 0 && <section className="section"><SectionHeader title="Said in recordings" /><SaidResults hits={said.hits} /></section>}
+    <p className="empty" role="status">{said.state === "loading" ? (said.hits.length ? "" : "Searching recordings…")
+      : said.state === "failed" ? "Couldn’t search inside recordings. Check your connection and try again."
+      : !titles && !said.hits.length ? (term.length < 3 ? "Keep typing to search inside recordings." : `No results for “${term}”.`) : ""}</p>
+  </>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { getRecording, getSession, recordings, type Session, type Recording } from "@/lib/data";
+import { getRecording, getSession, isSampleProgramme, recordings, type Session, type Recording } from "@/lib/data";
 
 /** A real recording of the conference stream (from /api/recordings). */
 export type LiveRecording = Recording & { real: true; src: string | null; createdMs: number };
@@ -214,7 +214,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const next = resolveTrack(id);
     if (!next) return;
     setTrack(next);
-    setPosition(next.kind === "live" ? 1575 : next.recording?.progressSec ?? 0);
+    setPosition(next.kind === "live" ? (isSampleProgramme ? 1575 : 0) : next.recording?.progressSec ?? 0);
     setPlaying(autoplay);
   }, [track]);
 

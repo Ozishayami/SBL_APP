@@ -43,6 +43,7 @@ async function del(table: string, id: string) {
 
 // ---------- loading ----------
 let cache: { at: number; p: Programme } | null = null;
+let lastGood: Programme | null = null;
 const TTL = 10_000;
 
 export function invalidateProgramme() { cache = null; }
@@ -104,10 +105,20 @@ export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRo
 /** Load (10 s cache per server instance) and install the programme. */
 export async function loadProgramme(fresh = false): Promise<Programme> {
   if (!fresh && cache && Date.now() - cache.at < TTL) { setProgramme(cache.p); return cache.p; }
-  const [ev, ses, decks, members, quizRows] = await Promise.all([
-    list<EventRow>("events"), list<SessionRow>("sessions"), list<DeckRow>("slide_decks"), listMembers(), listQuizRows(),
-  ]);
-  const p = buildProgramme(ev, ses, decks, members, quizRows);
+  let p: Programme;
+  try {
+    const [ev, ses, decks, members, quizRows] = await Promise.all([
+      list<EventRow>("events"), list<SessionRow>("sessions"), list<DeckRow>("slide_decks"), listMembers(), listQuizRows(),
+    ]);
+    p = buildProgramme(ev, ses, decks, members, quizRows);
+  } catch (e) {
+    // Database hiccup: keep showing the last programme we had rather than failing (or the sample).
+    if (!lastGood) throw e;
+    console.error("programme: using the last good copy", e);
+    setProgramme(lastGood);
+    return lastGood;
+  }
+  lastGood = p;
   cache = { at: Date.now(), p };
   setProgramme(p);
   return p;

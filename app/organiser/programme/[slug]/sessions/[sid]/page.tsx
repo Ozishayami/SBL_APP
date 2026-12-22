@@ -22,7 +22,7 @@ export default function EditSession() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (s && !v) setV({ title: s.title, topic: s.topic, day: s.day, start: s.start, end: s.end, room: s.room, track: s.track, status: s.status, delivery: s.delivery, platform: s.platform, meetingUrl: s.meetingUrl, speakerIds: s.speakerIds, speakerRoles: s.speakerRoles ?? {}, description: s.description ?? "" });
+    if (s && !v) setV({ title: s.title, topic: s.topic, day: s.day, start: s.start, end: s.end, room: s.room, track: s.track, status: s.status, delivery: s.delivery, platform: s.platform, meetingUrl: s.meetingUrl, speakerIds: s.speakerIds, speakerRoles: s.speakerRoles ?? {}, description: s.description ?? "", areas: s.areas ?? [] });
   }, [s, v]);
 
   if (!ev || (!isNew && !s)) return <main className="page organiser"><p className="empty">Not found.</p><Link className="btn" href="/organiser">Back to dashboard</Link></main>;

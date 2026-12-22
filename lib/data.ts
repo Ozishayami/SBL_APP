@@ -53,10 +53,16 @@ export type Session = {
   recordingId?: string;
   /** Longer abstract shown on the session (organisers). */
   description?: string;
+  /** Areas of law it covers (PRACTICE_AREAS), for browsing by topic. */
+  areas?: string[];
 };
 
 export type SblEvent = {
   slug: string;
+  /** NBA body that runs it (lib/bodies.ts). Missing = SBL (older events). */
+  body?: string;
+  /** Branch name, when `body` is "branches". */
+  branch?: string;
   kind: EventKind;
   title: string;
   shortTitle: string;
@@ -163,6 +169,7 @@ const SAMPLE_EVENTS: SblEvent[] = [
   },
   {
     slug: "young-lawyers-forum",
+    body: "ylf",
     kind: "conference",
     title: "Young Business Lawyers Forum",
     shortTitle: "Young Lawyers",
@@ -183,14 +190,14 @@ const deck = (prefix: string, title: string): Slide[] => [
 ];
 
 const SAMPLE_SESSIONS: Session[] = [
-  { id: "opening", eventSlug: "annual-conference", title: "Opening plenary", topic: "Welcome and the future of business law", day: 1, start: "09:00", end: "09:45", room: "Main auditorium", track: "Plenary", status: "ended", delivery: "native", speakerIds: ["sp-1"], slides: deck("opening", "Opening plenary"), recordingId: "rec-opening" },
-  { id: "innovation", eventSlug: "annual-conference", title: "Business law & innovation", topic: "Emerging ideas in a changing commercial landscape", day: 1, start: "10:00", end: "11:00", room: "Main auditorium", track: "Panel", status: "live", delivery: "native", speakerIds: ["sp-2", "sp-3"], slides: deck("innovation", "Business law & innovation") },
+  { id: "opening", eventSlug: "annual-conference", areas: ["Corporate & Commercial"], title: "Opening plenary", topic: "Welcome and the future of business law", day: 1, start: "09:00", end: "09:45", room: "Main auditorium", track: "Plenary", status: "ended", delivery: "native", speakerIds: ["sp-1"], slides: deck("opening", "Opening plenary"), recordingId: "rec-opening" },
+  { id: "innovation", eventSlug: "annual-conference", areas: ["Technology & Data Protection"], title: "Business law & innovation", topic: "Emerging ideas in a changing commercial landscape", day: 1, start: "10:00", end: "11:00", room: "Main auditorium", track: "Panel", status: "live", delivery: "native", speakerIds: ["sp-2", "sp-3"], slides: deck("innovation", "Business law & innovation") },
   { id: "break-1", eventSlug: "annual-conference", title: "Networking break", topic: "Meet colleagues and reconnect", day: 1, start: "11:00", end: "11:30", room: "Networking lounge", track: "Break", status: "upcoming", delivery: "native", speakerIds: [], slides: [] },
-  { id: "disputes", eventSlug: "annual-conference", title: "Commercial disputes workshop", topic: "Practical approaches to arbitration and ADR", day: 1, start: "11:30", end: "12:30", room: "Hall B", track: "Workshop", status: "upcoming", delivery: "native", speakerIds: ["sp-4"], slides: deck("disputes", "Commercial disputes") },
+  { id: "disputes", eventSlug: "annual-conference", areas: ["Arbitration & ADR", "Dispute Resolution"], title: "Commercial disputes workshop", topic: "Practical approaches to arbitration and ADR", day: 1, start: "11:30", end: "12:30", room: "Hall B", track: "Workshop", status: "upcoming", delivery: "native", speakerIds: ["sp-4"], slides: deck("disputes", "Commercial disputes") },
   { id: "day2-keynote", eventSlug: "annual-conference", title: "Day 2 keynote", topic: "Cross-border transactions", day: 2, start: "09:00", end: "10:00", room: "Main auditorium", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: ["sp-1"], slides: [] },
-  { id: "day2-panel", eventSlug: "annual-conference", title: "Corporate governance panel", topic: "Boards, compliance and accountability", day: 2, start: "10:15", end: "11:30", room: "Main auditorium", track: "Panel", status: "upcoming", delivery: "native", speakerIds: ["sp-2", "sp-4"], slides: [] },
+  { id: "day2-panel", eventSlug: "annual-conference", areas: ["Corporate & Commercial", "Mergers & Acquisitions"], title: "Corporate governance panel", topic: "Boards, compliance and accountability", day: 2, start: "10:15", end: "11:30", room: "Main auditorium", track: "Panel", status: "upcoming", delivery: "native", speakerIds: ["sp-2", "sp-4"], slides: [] },
   { id: "day3-close", eventSlug: "annual-conference", title: "Closing plenary", topic: "Reflections and outlook", day: 3, start: "15:00", end: "16:00", room: "Main auditorium", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: ["sp-1", "sp-3"], slides: [] },
-  { id: "fintech", eventSlug: "fintech-webinar", title: "Fintech regulation update", topic: "Licensing, payments and digital assets", day: 1, start: "10:30", end: "12:00", room: "Zoom", track: "Webinar", status: "live", delivery: "external", platform: "zoom", meetingUrl: "https://zoom.us/", speakerIds: ["sp-5"], slides: [] },
+  { id: "fintech", eventSlug: "fintech-webinar", areas: ["Banking & Finance", "Technology & Data Protection"], title: "Fintech regulation update", topic: "Licensing, payments and digital assets", day: 1, start: "10:30", end: "12:00", room: "Zoom", track: "Webinar", status: "live", delivery: "external", platform: "zoom", meetingUrl: "https://zoom.us/", speakerIds: ["sp-5"], slides: [] },
   { id: "capital", eventSlug: "capital-markets-clinic", title: "Capital markets clinic", topic: "Listings and disclosure", day: 1, start: "14:00", end: "15:30", room: "Google Meet", track: "Webinar", status: "upcoming", delivery: "external", platform: "meet", meetingUrl: "https://meet.google.com/", speakerIds: ["sp-3"], slides: [] },
   { id: "ylf-open", eventSlug: "young-lawyers-forum", title: "Building a business law practice", topic: "Career paths for young lawyers", day: 1, start: "10:00", end: "11:00", room: "Main hall", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: ["sp-4"], slides: [] },
 ];

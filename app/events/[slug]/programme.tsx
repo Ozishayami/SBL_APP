@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addToPhoneCalendar, saveFile, shareLink } from "@/lib/native";
 import { agoLabel, getEvent, isSampleProgramme, sessionsFor, speakersFor, speakers as allSpeakers, type SblEvent, type Session, quizForSession } from "@/lib/data";
+import { bodyOf, ownerLabel } from "@/lib/bodies";
 import { realRecordings, usePlayer } from "@/components/player";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
-import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";
+import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SlidesIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";
 
 /** All-day calendar entry for the event's dates (.ics works with Apple, Google and Outlook calendars). */
 async function addToCalendar(e: SblEvent) {
@@ -68,7 +69,7 @@ export function Programme({ slug }: { slug: string }) {
     <section className="event-hero">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {event.banner ? <img className="event-banner" src={`/api/slides/${event.banner}`} alt="" /> : <EventMark event={event} size={72} />}
-      <span className="kicker">{event.kind === "conference" ? "Conference" : "Webinar"} · {event.dateLabel}</span>
+      <span className="kicker"><Link href={`/bodies/${bodyOf(event).id}`}>{ownerLabel(event)}</Link> · {event.kind === "conference" ? "Conference" : "Webinar"} · {event.dateLabel}</span>
       <h1>{event.title}</h1>
       <p>{event.venue}</p>
       {isSampleProgramme ? <div className="hero-actions">
@@ -132,6 +133,7 @@ export function Programme({ slug }: { slug: string }) {
                 {s.delivery === "external" && <span className="mini-cta"><ExternalIcon size={12} />{platformName(s)}</span>}
               </div>
               {rec && <span className="btn small block replay-btn"><PlayIcon size={14} />Listen to the recording</span>}
+              {s.slides.length > 0 && s.status !== "live" && <Link className="btn small block replay-btn" href={`/slides/${s.id}`} onClick={e => e.stopPropagation()}><SlidesIcon size={14} />View the slides</Link>}
             </div>
           </li>;
         })}

@@ -2,6 +2,8 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { appwriteEnabled, deleteFile, deleteRow, getRow, listRows, upsertRow, uploadFile, viewFile, type Row } from "@/lib/appwrite";
 import { listMembers, type Member } from "@/lib/auth/members";
+import { DEFAULT_BODY, getBody } from "@/lib/bodies";
+import { PRACTICE_AREAS } from "@/lib/practice-areas";
 import { dayTabLabel, rangeLabel } from "@/lib/dates";
 import { listQuizRows, summaries, type QuizRow } from "@/lib/quiz-store";
 import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, type ExternalPlatform, type Programme, type SblEvent, type Session, type SessionStatus, type Slide, type Speaker, type Sponsor, type Guest, type Resource, type Announcement } from "@/lib/data";
@@ -165,6 +167,10 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 export function cleanEvent(b: Record<string, unknown>): Result<Omit<SblEvent, "slug">> {
   const title = str(b.title, 160);
   if (!title) return { ok: false, error: "Enter the event title." };
+  const body = str(b.body, 20) || DEFAULT_BODY;
+  if (!getBody(body)) return { ok: false, error: "Choose the NBA body that runs this event." };
+  const branch = body === "branches" ? str(b.branch, 40).replace(/\s+branch$/i, "") : "";
+  if (body === "branches" && !branch) return { ok: false, error: "Enter the branch, e.g. Lagos." };
   const shortTitle = str(b.shortTitle, 40) || title.slice(0, 40);
   const rawDays = Array.isArray(b.days) ? b.days.slice(0, 14) : [];
   const days = rawDays.map((d, i) => {
@@ -209,7 +215,7 @@ export function cleanEvent(b: Record<string, unknown>): Result<Omit<SblEvent, "s
   return {
     ok: true,
     value: {
-      title, shortTitle,
+      title, shortTitle, body, ...opt("branch", branch),
       kind: oneOf<EventKind>(b.kind, ["conference", "webinar"], "conference"),
       monogram: (str(b.monogram, 3) || initials(shortTitle)).toUpperCase(),
       hue: Number.isFinite(Number(b.hue)) ? ((Math.round(Number(b.hue)) % 360) + 360) % 360 : 226,
@@ -259,6 +265,7 @@ export function cleanSession(b: Record<string, unknown>, ev: SblEvent, memberIds
   if (delivery === "external" && !/^https:\/\/\S+$/.test(meetingUrl)) return { ok: false, error: "Enter the meeting link (https://…)." };
   const speakerIds = [...new Set((Array.isArray(b.speakerIds) ? b.speakerIds : []).filter((x): x is string => typeof x === "string" && (memberIds.has(x) || Boolean(ev.guests?.some(g => g.id === x)))))].slice(0, 20);
   const rolesIn = (b.speakerRoles && typeof b.speakerRoles === "object" ? b.speakerRoles : {}) as Record<string, unknown>;
+  const areas = PRACTICE_AREAS.filter(a => Array.isArray(b.areas) && b.areas.includes(a)).slice(0, 4);
   const speakerRoles = Object.fromEntries(speakerIds.map(id => [id, str(rolesIn[id], 40) || "Speaker"]));
   return {
     ok: true,
@@ -271,6 +278,7 @@ export function cleanSession(b: Record<string, unknown>, ev: SblEvent, memberIds
       delivery,
       ...(delivery === "external" ? { platform: oneOf<ExternalPlatform>(b.platform, ["zoom", "meet", "other"], "other"), meetingUrl } : {}),
       speakerIds, speakerRoles,
+      ...(areas.length ? { areas } : {}),
     },
   };
 }

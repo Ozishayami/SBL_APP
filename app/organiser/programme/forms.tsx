@@ -6,21 +6,24 @@ import { EventMark } from "@/components/ui";
 import { postImage, shrinkImage } from "@/components/image-upload";
 import type { Guest, SblEvent, Session } from "@/lib/data";
 import { api } from "@/components/interact";
+import { BODIES, bodyOf } from "@/lib/bodies";
 import { rangeLabel } from "@/lib/dates";
+import { PRACTICE_AREAS } from "@/lib/practice-areas";
 
 export type EventInput = Pick<SblEvent, "title" | "shortTitle" | "kind" | "dateLabel" | "venue" | "description" | "status" | "hue"> & {
   days: { label: string; date: string; iso?: string }[];
   address: string; mapUrl: string; registrationUrl: string; cpdPoints: string; contactEmail: string; contactPhone: string; rooms: string;
+  body: string; branch: string;
   banner: string; // stored image id, "" for none
 };
-export const blankEvent = (): EventInput => ({ title: "", shortTitle: "", kind: "conference", dateLabel: "", venue: "", description: "", status: "upcoming", hue: 226, days: [{ label: "Day 1", date: "", iso: "" }], address: "", mapUrl: "", registrationUrl: "", cpdPoints: "", contactEmail: "", contactPhone: "", rooms: "", banner: "" });
+export const blankEvent = (): EventInput => ({ title: "", shortTitle: "", kind: "conference", dateLabel: "", venue: "", description: "", status: "upcoming", hue: 226, days: [{ label: "Day 1", date: "", iso: "" }], address: "", mapUrl: "", registrationUrl: "", cpdPoints: "", contactEmail: "", contactPhone: "", rooms: "", banner: "", body: "", branch: "" });
 export const eventInputFrom = (e: SblEvent): EventInput => ({
   title: e.title, shortTitle: e.shortTitle, kind: e.kind,
   // An automatic date range is left blank so it follows the days when they change.
   dateLabel: e.dateLabel === rangeLabel(e.days.map(d => d.iso).filter((x): x is string => Boolean(x))) ? "" : e.dateLabel, venue: e.venue, description: e.description, status: e.status, hue: e.hue,
   days: e.days.map(d => ({ label: d.label, date: d.date, iso: d.iso ?? "" })),
   address: e.address ?? "", mapUrl: e.mapUrl ?? "", registrationUrl: e.registrationUrl ?? "", cpdPoints: e.cpdPoints ? String(e.cpdPoints) : "",
-  contactEmail: e.contactEmail ?? "", contactPhone: e.contactPhone ?? "", rooms: (e.rooms ?? []).join(", "), banner: e.banner ?? "",
+  contactEmail: e.contactEmail ?? "", contactPhone: e.contactPhone ?? "", rooms: (e.rooms ?? []).join(", "), banner: e.banner ?? "", body: bodyOf(e).id, branch: e.branch ?? "",
 });
 /** Body for the API. Day labels like "Mon 6" and the date range are filled in by the server from the dates. */
 export const eventPayload = (v: EventInput) => ({
@@ -72,6 +75,12 @@ export function EventForm({ value, onChange }: { value: EventInput; onChange: (v
           <select value={value.kind} onChange={e => set("kind", e.target.value as EventInput["kind"])}><option value="conference">Conference</option><option value="webinar">Webinar</option></select>
         </label>
       </div>
+      <div className="row2">
+        <label className="field"><span>NBA body</span>
+          <select value={value.body} onChange={e => set("body", e.target.value)} required><option value="" disabled>Choose…</option>{BODIES.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+        </label>
+        {value.body === "branches" && <label className="field"><span>Branch</span><input value={value.branch} onChange={e => set("branch", e.target.value)} required maxLength={40} placeholder="e.g. Lagos" /></label>}
+      </div>
       <BannerPicker value={value.banner} onChange={f => set("banner", f)} monogram={(value.shortTitle || value.title).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("") || "E"} />
       <label className="field"><span>About the event</span><textarea rows={4} value={value.description} onChange={e => set("description", e.target.value)} maxLength={4000} placeholder="Theme, who it's for, what attendees get." /></label>
     </fieldset>
@@ -111,8 +120,8 @@ export function EventForm({ value, onChange }: { value: EventInput; onChange: (v
   </>;
 }
 
-export type SessionInput = Pick<Session, "title" | "topic" | "day" | "start" | "end" | "room" | "track" | "status" | "delivery" | "speakerIds"> & { platform?: Session["platform"]; meetingUrl?: string; speakerRoles: Record<string, string>; description: string };
-export const blankSession = (): SessionInput => ({ title: "", topic: "", description: "", day: 1, start: "09:00", end: "10:00", room: "", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: [], speakerRoles: {} });
+export type SessionInput = Pick<Session, "title" | "topic" | "day" | "start" | "end" | "room" | "track" | "status" | "delivery" | "speakerIds"> & { platform?: Session["platform"]; meetingUrl?: string; speakerRoles: Record<string, string>; description: string; areas: string[] };
+export const blankSession = (): SessionInput => ({ title: "", topic: "", description: "", day: 1, start: "09:00", end: "10:00", room: "", track: "Plenary", status: "upcoming", delivery: "native", speakerIds: [], speakerRoles: {}, areas: [] });
 
 type MemberLite = { id: string; name: string; username: string; active: boolean; role?: string; profile?: { title?: string; organization?: string } };
 
@@ -133,6 +142,9 @@ export function SessionForm({ value, onChange, days, rooms = [], guests = [], co
     <label className="field"><span>Session title</span><input value={value.title} onChange={e => set("title", e.target.value)} required /></label>
     <label className="field"><span>Topic</span><input value={value.topic} onChange={e => set("topic", e.target.value)} placeholder="One line shown under the title" /></label>
     <label className="field"><span>Description <small className="muted">(optional)</small></span><textarea rows={3} value={value.description} onChange={e => set("description", e.target.value)} maxLength={4000} placeholder="What the session covers, for the session page." /></label>
+    <div className="field" role="group" aria-label="Areas of law"><span>Areas of law <small className="muted">(up to 4 · members browse by these)</small></span>
+      <div className="topic-chips">{PRACTICE_AREAS.map(a => { const on = value.areas.includes(a); return <button key={a} type="button" className={on ? "chip on" : "chip"} aria-pressed={on} disabled={!on && value.areas.length >= 4} onClick={() => set("areas", on ? value.areas.filter(x => x !== a) : [...value.areas, a])}>{a}</button>; })}</div>
+    </div>
     <div className="row3">
       <label className="field"><span>Day</span>
         <select value={value.day} onChange={e => set("day", Number(e.target.value))}>{days.map(d => <option key={d.day} value={d.day}>{d.label}{d.date ? ` · ${d.date}` : ""}</option>)}</select>

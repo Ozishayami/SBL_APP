@@ -1,32 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { activities, events, getEvent, getSession, isSampleProgramme, liveSessions, fmtTime, type Activity } from "@/lib/data";
+import { activities, events, getEvent, getSession, isSampleProgramme, liveSessions, sessions, fmtTime, type Activity, type Session } from "@/lib/data";
+import { library, topicId, topicsIn, upcomingEvents } from "@/lib/library";
+import { bodiesWithContent, BodyMark, bodyCounts, DeckCard, EventCard, PaperRow, RecordingRow, recordingsIn } from "@/components/library";
 import { useProgramme } from "@/components/programme";
 import { continueListening, progressOf, usePlayer } from "@/components/player";
 import { EventMark, SectionHeader, SampleNote } from "@/components/ui";
 import { BellIcon, HeadphonesIcon, MegaphoneIcon, PauseIcon, PlayIcon, SlidesIcon, TranscriptIcon } from "@/components/icons";
 
+const NEW_RECORDINGS = 5;
+
 export default function HomePage() {
   useProgramme(); // re-render when the programme changes
   usePlayer(); // and when recordings arrive or play
+  const live = liveSessions().filter(s => getEvent(s.eventSlug));
+  const started = continueListening();
+  const { decks, papers } = library(events, sessions);
+  const recs = recordingsIn();
+  const bodies = bodiesWithContent(), topics = topicsIn(events, sessions);
+  const soon = upcomingEvents(events, new Date().toISOString().slice(0, 10));
   return <main className="page">
     <header className="page-top">
       <h1>Home</h1>
       <Link href="/notifications" className="round-btn" aria-label="Notifications"><BellIcon />{activities.some(a => a.unread) && <i className="badge-dot" />}</Link>
     </header>
-    <LiveNow />
-    {continueListening().length > 0 && <ContinueListening />}
-    {isSampleProgramme && <CalendarStrip />}
+    {live.length > 0 && <LiveNow live={live} />}
+    {started.length > 0 && <ContinueListening />}
+    {recs.length > 0 && <section className="section">
+      <SectionHeader title="New recordings" href="/recordings" />
+      <ul className="list">{recs.slice(0, NEW_RECORDINGS).map(r => <RecordingRow key={r.id} r={r} />)}</ul>
+    </section>}
+    {bodies.length > 0 && <section className="section">
+      <SectionHeader title="Browse by body" href="/bodies" />
+      <div className="hscroll cards">{bodies.map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{bodyCounts(b.id).label}</small></Link>)}</div>
+    </section>}
+    {topics.length > 0 && <section className="section">
+      <SectionHeader title="Browse by topic" />
+      <div className="topic-chips">{topics.slice(0, 10).map(t => <Link key={t.area} href={`/topics/${topicId(t.area)}`} className="chip">{t.area}</Link>)}</div>
+    </section>}
+    {(decks.length > 0 || papers.length > 0) && <section className="section">
+      <SectionHeader title={papers.length ? "Latest slides and papers" : "Latest slides"} />
+      {decks.length > 0 && <div className="hscroll cards">{decks.slice(0, 8).map(s => <DeckCard key={s.id} session={s} />)}</div>}
+      {papers.length > 0 && <ul className="list">{papers.slice(0, 4).map(p => <PaperRow key={p.event.slug + p.url + p.title} p={p} />)}</ul>}
+    </section>}
+    {soon.length > 0 && <section className="section">
+      <SectionHeader title="Coming up" href="/calendar" />
+      <div className="hscroll cards">{soon.slice(0, 8).map(e => <EventCard key={e.slug} event={e} />)}</div>
+    </section>}
     {activities.length > 0 && <Activities />}
+    {!bodies.length && !activities.length && <p className="empty home-empty">Nothing published yet. Events, recordings and slides will appear here.</p>}
     {isSampleProgramme && <SampleNote />}
   </main>;
 }
 
-function LiveNow() {
-  const live = liveSessions();
+function LiveNow({ live }: { live: Session[] }) {
   return <section className="section">
-    <SectionHeader title="Live now" sub={live.length ? `${live.length} ${live.length === 1 ? "session" : "sessions"} broadcasting` : "Nothing live right now"} />
+    <SectionHeader title="Live now" sub={`${live.length} ${live.length === 1 ? "session" : "sessions"} broadcasting`} />
     <div className="hscroll rings">
       {live.map(s => {
         const ev = getEvent(s.eventSlug)!;
@@ -37,11 +67,6 @@ function LiveNow() {
           <span className="ring-sub">{s.delivery === "external" ? (s.platform === "meet" ? "Meet" : s.platform === "zoom" ? "Zoom" : "Online") : "Audio"}</span>
         </Link>;
       })}
-      {events.filter(e => e.status === "upcoming").map(ev => <Link key={ev.slug} href={`/events/${ev.slug}`} className="ring-item">
-        <span className="ring ring-idle"><EventMark event={ev} size={64} /></span>
-        <span className="ring-label">{ev.shortTitle}</span>
-        <span className="ring-sub">{ev.dateLabel}</span>
-      </Link>)}
     </div>
   </section>;
 }
@@ -73,35 +98,13 @@ function ContinueListening() {
   </section>;
 }
 
-function CalendarStrip() {
-  const days = [
-    { d: 20, m: "Today", ids: ["innovation", "fintech"] },
-    { d: 21, m: "Dec", ids: ["day2-keynote"] },
-    { d: 22, m: "Dec", ids: ["day3-close"] },
-    { d: 8, m: "Jan", ids: ["capital"] },
-    { d: 14, m: "Jan", ids: ["ylf-open"] },
-  ];
-  return <section className="section">
-    <SectionHeader title="Calendar" sub="Followed events" href="/calendar" />
-    <div className="hscroll cal">
-      {days.map((day, i) => <Link href="/calendar" key={i} className={i === 0 ? "cal-day today" : "cal-day"}>
-        <div className="cal-top"><b>{day.d}</b><span>{day.m}</span></div>
-        {day.ids.filter(id => getSession(id)).slice(0, 2).map(id => {
-          const s = getSession(id)!; const ev = getEvent(s.eventSlug)!;
-          return <div key={id} className="cal-ev"><EventMark event={ev} size={26} /><span>{ev.shortTitle}</span></div>;
-        })}
-      </Link>)}
-    </div>
-  </section>;
-}
-
 const activityIcon = (k: Activity["kind"]) => k === "recording" ? <HeadphonesIcon size={13} /> : k === "slides" ? <SlidesIcon size={13} /> : k === "transcript" ? <TranscriptIcon size={13} /> : <MegaphoneIcon size={13} />;
 
 function Activities() {
   return <section className="section">
     <SectionHeader title={isSampleProgramme ? "Latest activities" : "Latest updates"} sub={isSampleProgramme ? "All followed events" : "From the organisers"} href="/notifications" />
     <ul className="list">
-      {activities.map(a => {
+      {activities.slice(0, 5).map(a => {
         const ev = getEvent(a.eventSlug)!;
         return <li key={a.id}><Link href={`/events/${ev.slug}`} className="row">
           <span className="row-mark"><EventMark event={ev} size={44} /><span className="row-badge">{activityIcon(a.kind)}</span></span>

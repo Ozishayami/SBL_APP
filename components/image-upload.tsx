@@ -7,17 +7,20 @@ import { Avatar } from "@/components/ui";
  * Pictures are cropped and shrunk in the browser before upload, so stored files stay small:
  * headshots become a 400 px square, banners at most 1600 px wide.
  */
-export async function shrinkImage(file: File, opts: { square?: number; maxWidth?: number }): Promise<Blob> {
+export async function shrinkImage(file: File, opts: { square?: number; maxWidth?: number; fill?: string }): Promise<Blob> {
   const img = await createImageBitmap(file).catch(() => null);
   if (!img) throw new Error("That file isn't an image this browser can read.");
   const canvas = document.createElement("canvas");
+  const fill = () => { if (opts.fill) { const c = canvas.getContext("2d")!; c.fillStyle = opts.fill; c.fillRect(0, 0, canvas.width, canvas.height); } }; // behind transparent logos
   if (opts.square) {
     const side = Math.min(img.width, img.height);
     canvas.width = canvas.height = Math.min(opts.square, side);
+    fill();
     canvas.getContext("2d")!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
   } else {
     const k = Math.min(1, (opts.maxWidth ?? 1600) / img.width);
     canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+    fill();
     canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
   }
   return new Promise((resolve, reject) => canvas.toBlob(b => {

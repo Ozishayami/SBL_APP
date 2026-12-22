@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandLogo, signOut, useMe } from "@/components/auth";
-import { CalendarIcon, ExternalIcon, GridIcon, LogoutIcon, SparkIcon, UsersIcon, WaveIcon } from "@/components/icons";
+import { BankIcon, CalendarIcon, ExternalIcon, GridIcon, LogoutIcon, SparkIcon, UsersIcon, WaveIcon } from "@/components/icons";
 
 /** Staff console navigation. Organisers are platform operators, not attendees. */
 const NAV = [
   { href: "/organiser", label: "Overview", Icon: GridIcon, match: (p: string) => p === "/organiser" },
   { href: "/organiser/events", label: "Events", Icon: CalendarIcon, match: (p: string) => /^\/organiser\/(events|programme|sessions)(\/|$)/.test(p) },
+  { href: "/organiser/bodies", label: "Bodies", Icon: BankIcon, match: (p: string) => p.startsWith("/organiser/bodies") },
   { href: "/organiser/live", label: "Audio & recordings", Icon: WaveIcon, match: (p: string) => p.startsWith("/organiser/live") },
   { href: "/organiser/quizzes", label: "Quizzes", Icon: SparkIcon, match: (p: string) => /^\/organiser\/quiz/.test(p) },
   { href: "/organiser/members", label: "Accounts", Icon: UsersIcon, match: (p: string) => p.startsWith("/organiser/members") },

@@ -7,8 +7,7 @@ import { realRecordings, usePlayer } from "@/components/player";
 import { useProgramme } from "@/components/programme";
 import { Avatar, EventMark, SampleNote, SectionHeader } from "@/components/ui";
 import { BODIES, bodyOf, ownerLabel } from "@/lib/bodies";
-import { topicId, topicsIn } from "@/lib/library";
-import { bodiesWithContent, BodyMark, bodyCounts, EventCard } from "@/components/library";
+import { BodyMark, bodyCounts, BodyTiles, EventCard, TopicChips } from "@/components/library";
 import { SaidResults, useSaid } from "@/components/transcript-search";
 import { SearchIcon } from "@/components/icons";
 
@@ -23,8 +22,6 @@ export default function ExplorePage() {
   const term = q.trim().toLowerCase();
   const conferences = events.filter(e => e.kind === "conference");
   const webinars = events.filter(e => e.kind === "webinar");
-
-  const topics = topicsIn(events, sessions);
 
   return <main className="page">
     <header className="page-top"><h1>Explore</h1></header>
@@ -43,13 +40,13 @@ export default function ExplorePage() {
 
       <section className="section">
         <SectionHeader title="NBA bodies" href="/bodies" />
-        <div className="hscroll cards">{bodiesWithContent().map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{bodyCounts(b.id).label}</small></Link>)}</div>
+        <BodyTiles />
       </section>
 
-      {topics.length > 0 && <section className="section">
+      <section className="section">
         <SectionHeader title="Topics" />
-        <div className="topic-chips">{topics.map(t => <Link key={t.area} href={`/topics/${topicId(t.area)}`} className="chip">{t.area}</Link>)}</div>
-      </section>}
+        <TopicChips />
+      </section>
 
       {conferences.length > 0 && <section className="section" id="conferences">
         <SectionHeader title="Conferences" />

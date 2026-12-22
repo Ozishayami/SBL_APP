@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { getBody } from "@/lib/bodies";
 import { BodyMark, LibrarySections } from "@/components/library";
 import { useProgramme } from "@/components/programme";
+import { Avatar } from "@/components/ui";
 import { ChevronLeft } from "@/components/icons";
 
 export default function BodyPage() {
@@ -17,8 +18,15 @@ export default function BodyPage() {
     <section className="event-hero">
       <BodyMark body={body} size={72} />
       <h1>{body.name}</h1>
-      <p>{body.about}</p>
+      {body.about && <p className="body-about">{body.about}</p>}
     </section>
+    {body.directors && <section className="section">
+      <div className="section-head"><h2>Current directors</h2></div>
+      <div className="hscroll speakers">{body.directors.map((d, i) => <div key={i} className="speaker-tile">
+        <Avatar speaker={{ name: d.name, initials: d.name.split(/\s+/).slice(0, 2).map(w => w[0]!.toUpperCase()).join(""), hue: 226, photo: d.photo && `/api/slides/${d.photo}` }} size={64} />
+        <strong>{d.name}</strong><small>{d.role}</small>
+      </div>)}</div>
+    </section>}
     <LibrarySections scope={{ body: body.id }} />
   </main>;
 }

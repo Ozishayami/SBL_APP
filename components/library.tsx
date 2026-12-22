@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { BODIES, ownerLabel, type Body } from "@/lib/bodies";
+import { BODIES, bodyImage, ownerLabel, type Body } from "@/lib/bodies";
 import { events, fmtTime, getEvent, getSession, recordings, sessions, speakersFor, type Recording, type SblEvent, type Session } from "@/lib/data";
-import { library, type Paper, type Scope } from "@/lib/library";
+import { allTopics, library, topicId, type Paper, type Scope } from "@/lib/library";
 import { progressOf, realRecordings, usePlayer } from "@/components/player";
 import { EventMark, StatusPill } from "@/components/ui";
 import { ExternalIcon, LockIcon, PauseIcon, PlayIcon, TranscriptIcon } from "@/components/icons";
@@ -14,17 +14,19 @@ export function recordingsIn(scope: Scope = {}): Recording[] {
   return [...realRecordings(), ...recordings].filter(r => ids.has(r.sessionId) && getEvent(r.eventSlug));
 }
 
-export function RecordingRow({ r }: { r: Recording }) {
+/** `compact` (Home) names the event only; elsewhere the speakers are listed. */
+export function RecordingRow({ r, compact = false }: { r: Recording; compact?: boolean }) {
   const { load, track, playing, toggle, position } = usePlayer();
   const ev = getEvent(r.eventSlug)!, s = getSession(r.sessionId)!;
   const active = track?.id === r.id;
   const pct = r.durationSec ? Math.min(1, (active ? position : progressOf(r)) / r.durationSec) : 0;
+  const under = compact ? (r.title === ev.title ? "" : ev.title) : speakersFor(s).map(x => x.name).join(", ") || ev.shortTitle;
   return <li className="rec-row">
     <Link href={`/listen/${r.id}`} className="rec-main">
       <EventMark event={ev} size={52} />
       <span className="row-body">
         <strong>{r.title}</strong>
-        <span className="row-text">{speakersFor(s).map(x => x.name).join(", ") || ev.shortTitle}</span>
+        {under && <span className="row-text">{under}</span>}
         <span className="rec-meta">
           <span>{ownerLabel(ev)}</span><span>{r.dateLabel}</span><span>{fmtTime(r.durationSec)}</span>
           {r.hasTranscript && <span className="meta-icon"><TranscriptIcon size={13} />Transcript</span>}
@@ -71,16 +73,22 @@ export function bodyCounts(id: string) {
   const l = library(events, sessions, { body: id }), recs = recordingsIn({ body: id }).length;
   return { total: l.events.length, label: l.events.length ? [plural(l.events.length, "event"), recs ? plural(recs, "recording") : ""].filter(Boolean).join(" · ") : "Nothing yet" };
 }
-export const bodiesWithContent = () => BODIES.filter(b => bodyCounts(b.id).total);
+/** Every body, those with events first. */
+export const bodiesToBrowse = () => { const n = new Map(BODIES.map(b => [b.id, bodyCounts(b.id).total])); return [...BODIES].sort((a, b) => Number(!n.get(a.id)) - Number(!n.get(b.id))); };
 
-export const BodyMark = ({ body, size = 44 }: { body: Body; size?: number }) =>
-  <span className="mark" style={{ width: size, height: size, fontSize: size * Math.min(0.32, 1.2 / body.short.length) }}>{body.short}</span>;
+/** A body's profile image, or its short name. */
+export const BodyMark = ({ body, size = 44 }: { body: Body; size?: number }) => bodyImage(body)
+  ? <span className="mark logo" style={{ width: size, height: size, padding: size * 0.08, backgroundImage: `url(${bodyImage(body)})` }} />
+  : <span className="mark" style={{ width: size, height: size, fontSize: size * Math.min(0.32, 1.2 / body.short.length) }}>{body.short}</span>;
+
+export const BodyTiles = () => <div className="hscroll cards">{bodiesToBrowse().map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{bodyCounts(b.id).label}</small></Link>)}</div>;
+export const TopicChips = () => <div className="topic-chips">{allTopics(events, sessions).map(a => <Link key={a} href={`/topics/${topicId(a)}`} className="chip">{a}</Link>)}</div>;
 
 /** Everything in one body or topic: recordings, slides, papers and events. */
 export function LibrarySections({ scope }: { scope: Scope }) {
   usePlayer(); // re-render when recordings arrive
   const l = library(events, sessions, scope), recs = recordingsIn(scope);
-  if (!l.events.length) return <p className="empty">Nothing here yet. Events, recordings and slides appear once organisers publish them.</p>;
+  if (!l.events.length) return <p className="empty">No events or recordings yet.</p>;
   return <>
     {recs.length > 0 && <section className="section"><div className="section-head"><h2>Recordings</h2></div><ul className="list">{recs.map(r => <RecordingRow key={r.id} r={r} />)}</ul></section>}
     {l.decks.length > 0 && <section className="section"><div className="section-head"><h2>Slides</h2></div><div className="hscroll cards">{l.decks.map(s => <DeckCard key={s.id} session={s} />)}</div></section>}

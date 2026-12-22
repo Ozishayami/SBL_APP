@@ -4,6 +4,7 @@ let down = false;
 vi.mock("@/lib/appwrite", async orig => ({
   ...(await orig<typeof import("@/lib/appwrite")>()),
   appwriteEnabled: () => true,
+  getRow: async () => { if (down) throw new Error("Appwrite 503"); return null; }, // no bodies edited yet
   listRows: async (table: string) => { if (down) throw new Error("Appwrite 503"); return table === "events" ? [{ $id: "agm", data: JSON.stringify({ title: "AGM", days: [{ day: 1, label: "Day 1", date: "" }] }) }] : []; },
 }));
 const { loadProgramme } = await import("@/lib/programme-store");

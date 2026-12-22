@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { appwriteEnabled, deleteFile, deleteRow, getRow, listRows, upsertRow, uploadFile, viewFile, type Row } from "@/lib/appwrite";
 import { listMembers, type Member } from "@/lib/auth/members";
-import { DEFAULT_BODY, getBody } from "@/lib/bodies";
+import { BUILT_IN_BODIES, DEFAULT_BODY, getBody, setBodies, type Body, type Director } from "@/lib/bodies";
 import { PRACTICE_AREAS } from "@/lib/practice-areas";
 import { dayTabLabel, rangeLabel } from "@/lib/dates";
 import { listQuizRows, summaries, type QuizRow } from "@/lib/quiz-store";
@@ -14,6 +14,7 @@ import { SAMPLE_PROGRAMME, setProgramme, type DeliveryMethod, type EventKind, ty
  *   sessions     (row id = session id)  event_slug, data: JSON of the session (no slides)
  *   slide_decks  (row id = session id)  pages: JSON [{f, w, h}], live, name
  *   members.profile                     speaker title / organisation / bio
+ *   app_settings row "bodies"           the NBA bodies: JSON Body[] (built-in list until first edited)
  *   events.data.guests                  event-only speakers (not members); headshots in "slides"
  * Slide page images live in the private storage bucket "slides".
  * Until the first event exists the sample programme is shown.
@@ -30,7 +31,7 @@ export const TRACKS: Session["track"][] = ["Plenary", "Panel", "Workshop", "Brea
 export const MAX_PAGES = 200;
 
 // ---------- table access with an in-memory fallback (local dev / tests) ----------
-const mem: Record<string, Map<string, Row>> = { events: new Map(), sessions: new Map(), slide_decks: new Map() };
+const mem: Record<string, Map<string, Row>> = { events: new Map(), sessions: new Map(), slide_decks: new Map(), app_settings: new Map() };
 const memFiles = new Map<string, { bytes: Uint8Array; type: string }>();
 
 const list = async <T extends Row>(table: string) => appwriteEnabled() ? listRows<T>(table, []) : [...mem[table].values()] as T[];
@@ -72,11 +73,11 @@ export const speakerFromGuest = (g: Guest): Speaker => ({
 });
 
 /** Build the programme from rows (pure; exported for tests). */
-export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRows: DeckRow[], members: Member[], quizRows: QuizRow[] = []): Programme {
+export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRows: DeckRow[], members: Member[], quizRows: QuizRow[] = [], bodies: Body[] = BUILT_IN_BODIES): Programme {
   const liveDecks = new Map(deckRows.map(toDeck).filter(d => d.live && d.pages.length).map(d => [d.sessionId, d]));
   const withDecks = (list: Session[]) => list.map(s => liveDecks.has(s.id) ? { ...s, slides: deckSlides(liveDecks.get(s.id)!) } : s);
 
-  let p: Omit<Programme, "v">;
+  let p: Omit<Programme, "v" | "bodies">;
   if (!evRows.length) {
     p = { ...SAMPLE_PROGRAMME, sessions: withDecks(SAMPLE_PROGRAMME.sessions), quizzes: [...SAMPLE_PROGRAMME.quizzes, ...summaries(quizRows)] };
   } else {
@@ -103,8 +104,8 @@ export function buildProgramme(evRows: EventRow[], sesRows: SessionRow[], deckRo
     const speakers = [...[...used].filter(id => byId.has(id)).map(id => speakerFromMember(byId.get(id)!)), ...events.flatMap(e => (e.guests ?? []).map(speakerFromGuest))];
     p = { events, sessions: withDecks(sessions), speakers, quizzes: summaries(quizRows), sample: false };
   }
-  const v = createHash("sha1").update(JSON.stringify(p)).digest("hex").slice(0, 12);
-  return { ...p, v };
+  const v = createHash("sha1").update(JSON.stringify([p, bodies])).digest("hex").slice(0, 12);
+  return { ...p, bodies, v };
 }
 
 /** Load (10 s cache per server instance) and install the programme. */
@@ -112,10 +113,10 @@ export async function loadProgramme(fresh = false): Promise<Programme> {
   if (!fresh && cache && Date.now() - cache.at < TTL) { setProgramme(cache.p); return cache.p; }
   let p: Programme;
   try {
-    const [ev, ses, decks, members, quizRows] = await Promise.all([
-      list<EventRow>("events"), list<SessionRow>("sessions"), list<DeckRow>("slide_decks"), listMembers(), listQuizRows(),
+    const [ev, ses, decks, members, quizRows, bodies] = await Promise.all([
+      list<EventRow>("events"), list<SessionRow>("sessions"), list<DeckRow>("slide_decks"), listMembers(), listQuizRows(), loadBodies(),
     ]);
-    p = buildProgramme(ev, ses, decks, members, quizRows);
+    p = buildProgramme(ev, ses, decks, members, quizRows, bodies);
   } catch (e) {
     // Database hiccup: keep showing the last programme we had rather than failing (or the sample).
     if (!lastGood) throw e;
@@ -145,6 +146,7 @@ export const publicProgramme = (p: Programme): Programme => ({
   ...p,
   speakers: [],
   quizzes: [],
+  bodies: p.bodies.map(({ image: _i, directors: _d, ...b }) => b),
   events: p.events.map(({ announcements: _a, resources: _r, contactEmail: _e, contactPhone: _p, banner: _b, guests: _g, ...e }) => e), // images need sign-in
   sessions: p.sessions.map(s => ({ ...s, speakerIds: [], speakerRoles: {}, slides: [], meetingUrl: undefined, recordingId: undefined })),
 });
@@ -289,6 +291,7 @@ export async function realEvents(): Promise<SblEvent[]> {
 }
 
 export async function createEvent(input: Record<string, unknown>): Promise<Result<SblEvent>> {
+  await freshBodies();
   const c = cleanEvent({ ...input, published: input.published === true }); // new events start as drafts
   if (!c.ok) return c;
   const existing = new Set((await list<EventRow>("events")).map(r => r.$id));
@@ -303,6 +306,7 @@ export async function createEvent(input: Record<string, unknown>): Promise<Resul
 export async function updateEvent(slug: string, b: Record<string, unknown>): Promise<Result<SblEvent>> {
   const row = await get<EventRow>("events", slug);
   if (!row) return { ok: false, error: "No such event." };
+  await freshBodies();
   const stored = parse<Record<string, unknown>>(row.data, {});
   const c = cleanEvent({ ...stored, ...b });
   if (!c.ok) return c;
@@ -310,6 +314,70 @@ export async function updateEvent(slug: string, b: Record<string, unknown>): Pro
   if (typeof stored.banner === "string" && stored.banner !== c.value.banner) await dropFiles([stored.banner]);
   invalidateProgramme();
   return { ok: true, value: { ...c.value, slug } };
+}
+
+// ---------- NBA bodies (organisers) ----------
+const BODIES_KEY = "bodies";
+export const MAX_BODIES = 60, MAX_DIRECTORS = 40;
+
+/** The stored list, or the built-in one if nobody has edited it yet. */
+export async function loadBodies(): Promise<Body[]> {
+  const row = await get<Row & { value: string }>("app_settings", BODIES_KEY);
+  const list = row ? parse<Body[]>(row.value, []) : [];
+  return Array.isArray(list) && list.length ? list : BUILT_IN_BODIES;
+}
+/** This server may not have seen a body created elsewhere a moment ago. */
+const freshBodies = async () => setBodies(await loadBodies());
+async function storeBodies(list: Body[]) {
+  await put("app_settings", BODIES_KEY, { value: JSON.stringify(list), updated_ms: Date.now() });
+  setBodies(list);
+  invalidateProgramme();
+}
+
+export function cleanBody(b: Record<string, unknown>, id: string): Result<Body> {
+  const name = str(b.name, 100), short = str(b.short, 12);
+  if (!name) return { ok: false, error: "Enter the body’s name." };
+  if (!short) return { ok: false, error: "Enter a short name, e.g. SBL." };
+  const directors: Director[] = [];
+  for (const x of (Array.isArray(b.directors) ? b.directors : []).slice(0, MAX_DIRECTORS)) {
+    const o = (x ?? {}) as Record<string, unknown>, who = str(o.name, 80), role = str(o.role, 80), photo = validFileId(o.photo) ? o.photo : undefined;
+    if (!who && !role && !photo) continue; // an empty line in the form
+    if (!who) return { ok: false, error: "Every director needs a name." };
+    directors.push({ name: who, role, ...(photo ? { photo } : {}) });
+  }
+  return { ok: true, value: { id, short, name, about: str(b.about, 600), ...(validFileId(b.image) ? { image: b.image } : {}), ...(directors.length ? { directors } : {}) } };
+}
+
+const bodyFiles = (b: Body) => [b.image, ...(b.directors ?? []).map(d => d.photo)].filter((f): f is string => Boolean(f));
+
+/** Create (id null) or edit a body. The id is made from the short name and never changes. */
+export async function saveBody(id: string | null, b: Record<string, unknown>): Promise<Result<Body>> {
+  const list = await loadBodies();
+  const before = id === null ? undefined : list.find(x => x.id === id);
+  if (id !== null && !before) return { ok: false, error: "No such body." };
+  if (!before && list.length >= MAX_BODIES) return { ok: false, error: `At most ${MAX_BODIES} bodies.` };
+  const c = cleanBody({ ...before, ...b }, before?.id ?? "");
+  if (!c.ok) return c;
+  const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase();
+  if (list.some(x => x.id !== before?.id && (same(x.name, c.value.name) || same(x.short, c.value.short)))) return { ok: false, error: "Another body already has that name or short name." };
+  if (!before) {
+    const base = slugify(c.value.short).slice(0, 14).replace(/-$/, "") || "body";
+    c.value.id = base === "new" || list.some(x => x.id === base) ? `${base}-${suffix()}` : base; // /organiser/bodies/new is the form
+  }
+  await storeBodies(before ? list.map(x => x.id === before.id ? c.value : x) : [...list, c.value]);
+  if (before) { const keep = new Set(bodyFiles(c.value)); await dropFiles(bodyFiles(before).filter(f => !keep.has(f))); }
+  return c;
+}
+
+/** Remove a body that no event belongs to. SBL stays: older events without a body count as its. */
+export async function deleteBody(id: string): Promise<Result<null>> {
+  const list = await loadBodies(), gone = list.find(b => b.id === id);
+  if (!gone) return { ok: true, value: null };
+  if (id === DEFAULT_BODY) return { ok: false, error: "This body can’t be deleted." };
+  if ((await realEvents()).some(e => e.body === id)) return { ok: false, error: "This body has events. Move or delete them first." };
+  await storeBodies(list.filter(b => b.id !== id));
+  await dropFiles(bodyFiles(gone));
+  return { ok: true, value: null };
 }
 
 // ---------- announcements ----------
@@ -369,6 +437,7 @@ export async function saveGuest(slug: string, b: Record<string, unknown>): Promi
   const g = cleanGuest(b, editing ?? "g" + randomBytes(5).toString("hex"));
   if (!g.ok) return g;
   const next = editing ? list.map(x => x.id === editing ? g.value : x) : [...list, g.value];
+  await freshBodies();
   const c = cleanEvent({ ...stored, guests: next });
   if (!c.ok) return c;
   await put("events", slug, { data: JSON.stringify(c.value) });

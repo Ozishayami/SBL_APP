@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { activities, events, getEvent, getSession, isSampleProgramme, liveSessions, sessions, fmtTime, type Activity, type Session } from "@/lib/data";
-import { library, topicId, topicsIn, upcomingEvents } from "@/lib/library";
-import { bodiesWithContent, BodyMark, bodyCounts, DeckCard, EventCard, PaperRow, RecordingRow, recordingsIn } from "@/components/library";
+import { library, upcomingEvents } from "@/lib/library";
+import { BodyTiles, DeckCard, EventCard, PaperRow, RecordingRow, recordingsIn, TopicChips } from "@/components/library";
 import { useProgramme } from "@/components/programme";
 import { continueListening, progressOf, usePlayer } from "@/components/player";
 import { EventMark, SectionHeader, SampleNote } from "@/components/ui";
@@ -16,9 +16,8 @@ export default function HomePage() {
   usePlayer(); // and when recordings arrive or play
   const live = liveSessions().filter(s => getEvent(s.eventSlug));
   const started = continueListening();
-  const { decks, papers } = library(events, sessions);
+  const { events: published, decks, papers } = library(events, sessions);
   const recs = recordingsIn();
-  const bodies = bodiesWithContent(), topics = topicsIn(events, sessions);
   const soon = upcomingEvents(events, new Date().toISOString().slice(0, 10));
   return <main className="page">
     <header className="page-top">
@@ -29,16 +28,17 @@ export default function HomePage() {
     {started.length > 0 && <ContinueListening />}
     {recs.length > 0 && <section className="section">
       <SectionHeader title="New recordings" href="/recordings" />
-      <ul className="list">{recs.slice(0, NEW_RECORDINGS).map(r => <RecordingRow key={r.id} r={r} />)}</ul>
+      <ul className="list">{recs.slice(0, NEW_RECORDINGS).map(r => <RecordingRow key={r.id} r={r} compact />)}</ul>
     </section>}
-    {bodies.length > 0 && <section className="section">
+    {!published.length && !activities.length && <p className="empty home-empty">Nothing published yet. Events, recordings and slides will appear here.</p>}
+    <section className="section">
       <SectionHeader title="Browse by body" href="/bodies" />
-      <div className="hscroll cards">{bodies.map(b => <Link key={b.id} href={`/bodies/${b.id}`} className="body-tile"><BodyMark body={b} /><strong>{b.name}</strong><small>{bodyCounts(b.id).label}</small></Link>)}</div>
-    </section>}
-    {topics.length > 0 && <section className="section">
+      <BodyTiles />
+    </section>
+    <section className="section">
       <SectionHeader title="Browse by topic" />
-      <div className="topic-chips">{topics.slice(0, 10).map(t => <Link key={t.area} href={`/topics/${topicId(t.area)}`} className="chip">{t.area}</Link>)}</div>
-    </section>}
+      <TopicChips />
+    </section>
     {(decks.length > 0 || papers.length > 0) && <section className="section">
       <SectionHeader title={papers.length ? "Latest slides and papers" : "Latest slides"} />
       {decks.length > 0 && <div className="hscroll cards">{decks.slice(0, 8).map(s => <DeckCard key={s.id} session={s} />)}</div>}
@@ -49,7 +49,6 @@ export default function HomePage() {
       <div className="hscroll cards">{soon.slice(0, 8).map(e => <EventCard key={e.slug} event={e} />)}</div>
     </section>}
     {activities.length > 0 && <Activities />}
-    {!bodies.length && !activities.length && <p className="empty home-empty">Nothing published yet. Events, recordings and slides will appear here.</p>}
     {isSampleProgramme && <SampleNote />}
   </main>;
 }

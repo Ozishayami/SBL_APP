@@ -34,6 +34,12 @@ export const upcomingEvents = (events: SblEvent[], today: string) => events
   .filter(e => published(e) && e.status === "upcoming" && (!lastDate(e) || lastDate(e) >= today))
   .sort((a, b) => (firstDate(a) || "9999").localeCompare(firstDate(b) || "9999"));
 
+/** Every topic, those with sessions first. */
+export function allTopics(events: SblEvent[], sessions: Session[]): string[] {
+  const used = topicsIn(events, sessions).map(t => t.area);
+  return [...used, ...PRACTICE_AREAS.filter(a => !used.includes(a))];
+}
+
 /** Topics that have at least one published session, most sessions first. */
 export function topicsIn(events: SblEvent[], sessions: Session[]): { area: string; count: number }[] {
   const seen = new Map<string, number>();

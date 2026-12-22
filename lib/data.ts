@@ -7,6 +7,7 @@
  * browser by <ProgrammeProvider>. The sample shows only until the first real
  * event is created. Recordings, activity and transcripts here remain samples.
  */
+import { BODIES, BUILT_IN_BODIES, setBodies, type Body } from "./bodies";
 import type { Segment } from "./transcript/model";
 
 export type DeliveryMethod = "native" | "external";
@@ -206,8 +207,8 @@ const SAMPLE_SESSIONS: Session[] = [
 export type QuizSummary = { id: string; sessionId: string; title: string; count: number };
 const SAMPLE_QUIZ_SUMMARIES: QuizSummary[] = [{ id: "warmup", sessionId: "innovation", title: "Business law warm-up", count: 5 }];
 
-export type Programme = { events: SblEvent[]; sessions: Session[]; speakers: Speaker[]; quizzes: QuizSummary[]; sample: boolean; v: string };
-export const SAMPLE_PROGRAMME: Programme = { events: SAMPLE_EVENTS, sessions: SAMPLE_SESSIONS, speakers: SAMPLE_SPEAKERS_LIST, quizzes: SAMPLE_QUIZ_SUMMARIES, sample: true, v: "sample" };
+export type Programme = { events: SblEvent[]; sessions: Session[]; speakers: Speaker[]; quizzes: QuizSummary[]; bodies: Body[]; sample: boolean; v: string };
+export const SAMPLE_PROGRAMME: Programme = { events: SAMPLE_EVENTS, sessions: SAMPLE_SESSIONS, speakers: SAMPLE_SPEAKERS_LIST, quizzes: SAMPLE_QUIZ_SUMMARIES, bodies: BUILT_IN_BODIES, sample: true, v: "sample" };
 
 export let events: SblEvent[] = SAMPLE_EVENTS;
 export let sessions: Session[] = SAMPLE_SESSIONS;
@@ -220,6 +221,7 @@ export let programmeVersion = "sample";
 export function setProgramme(p: Programme) {
   events = p.events; sessions = p.sessions; speakers = p.speakers; quizzes = p.quizzes ?? [];
   isSampleProgramme = p.sample; programmeVersion = p.v;
+  setBodies(p.bodies);
   recordings = p.sample ? SAMPLE_RECORDINGS : [];
   activities = p.sample ? SAMPLE_ACTIVITIES : announcementFeed(p.events);
 }
@@ -230,7 +232,7 @@ export function announcementFeed(evs: SblEvent[]): Activity[] {
     title: a.title, body: a.body, url: a.url, at: a.at, ago: agoLabel(a.at), unread: false, pinned: Boolean(a.pinned),
   }))).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at).slice(0, 30).map(({ pinned: _p, ...a }) => a);
 }
-export const currentProgramme = (): Programme => ({ events, sessions, speakers, quizzes, sample: isSampleProgramme, v: programmeVersion });
+export const currentProgramme = (): Programme => ({ events, sessions, speakers, quizzes, bodies: BODIES, sample: isSampleProgramme, v: programmeVersion });
 /** Where an external session is held, for labels. */
 export const platformName = (s: Pick<Session, "platform">) => s.platform === "zoom" ? "Zoom" : s.platform === "meet" ? "Google Meet" : "External link";
 export const getQuizSummary = (id: string) => quizzes.find(q => q.id === id);

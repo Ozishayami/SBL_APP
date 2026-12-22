@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtTime, getEvent, sampleSegments, SAMPLE_LOOP, speakersFor, quizForSession } from "@/lib/data";
 import { displayFor, useLabelledSegments, useSpeakerLabels } from "@/components/speaker-labels";
 import { toParagraphs } from "@/lib/transcript/model";
 import { buildReplay, stateAt } from "@/lib/transcript/replay";
 
 const REPLAY = buildReplay(sampleSegments);
-import { usePlayer, resolveTrack } from "@/components/player";
+import { usePlayer, resolveTrack, isReal } from "@/components/player";
+import { useHighlights } from "@/components/bookmarks";
+import { api, usePoll } from "@/components/interact";
+import { sortQuestions, type PublicQuestion } from "@/lib/interact/qa";
+import type { AnswerSpot } from "@/lib/transcript/qa-match";
 import { useTrackTranscript } from "@/components/transcript-source";
 import { useDisplay } from "@/components/display";
 import { PollCard } from "@/components/poll";
@@ -17,13 +21,20 @@ import { SlideImage } from "@/components/slides";
 import { useProgramme } from "@/components/programme";
 import { useLiveCaptions } from "@/components/live-captions";
 import { Avatar, EventMark } from "@/components/ui";
-import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, MoreIcon, PauseIcon, PlayIcon, QuestionIcon, SlidesIcon, SparkIcon, TranscriptIcon, UserIcon } from "@/components/icons";
+import { Back15, ChevronDown, ChevronLeft, ChevronRight, Fwd15, ListIcon, BookmarkIcon, PauseIcon, PlayIcon, SparkIcon } from "@/components/icons";
+
+type View = "cover" | "slides" | "qa" | "speakers";
+const VIEWS: View[] = ["cover", "slides", "qa", "speakers"];
 
 export default function PlayerPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const p = usePlayer();
-  const [view, setView] = useState<"cover" | "slides">("cover");
+  const [view, setView] = useState<View>("cover");
+  const [more, setMore] = useState(false); // full description
+  const hl = useHighlights();
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2500); return () => clearTimeout(t); }, [toast]);
   const [slide, setSlide] = useState(0);
   const [follow, setFollow] = useState(true); // live: follow the slide on the venue screen
 
@@ -66,21 +77,45 @@ export default function PlayerPage() {
   const paras = toParagraphs(labelled.segments);
   const current = paras.reduce<(typeof paras)[number] | undefined>((acc, para) => para.start <= clock ? para : acc, undefined) ?? paras[0];
   const currentSpeaker = current ? displayFor(labelled.who(current.speaker)) : null;
+  const description = track.session.description?.trim() || event.description;
+  const shown: View = view === "slides" && !slides.length ? "cover" : view;
+
+  // Bookmark this moment: what was said in the last ~15 seconds goes to Bookmarks.
+  const savedHere = hl.list.find(h => h.trackId === track.id && h.start <= clock + 1 && h.end >= clock - 15);
+  const bookmark = () => {
+    if (savedHere) { hl.remove(savedHere.id); setToast("Bookmark removed"); return; }
+    const words = labelled.segments.flatMap(sg => sg.words.map(w => ({ ...w, sp: sg.speaker }))).filter(w => w.start >= clock - 15 && w.start <= clock + 1);
+    const start = words[0]?.start ?? Math.max(0, clock - 15), end = words.at(-1)?.end ?? clock;
+    const textFor = (a: number, b: number) => labelled.segments.flatMap(sg => sg.words).filter(w => w.start >= a - 0.01 && w.end <= b + 0.01).map(w => w.text).join(" ");
+    const ok = hl.add({ trackId: track.id, sessionId: track.session.id, start, end,
+      text: words.length ? words.map(w => w.text).join(" ") : `Moment at ${fmtTime(p.position)}`,
+      speaker: [...new Set(words.map(w => displayFor(labelled.who(w.sp)).name))].join(" & ") }, textFor);
+    setToast(ok ? "Moment saved to Bookmarks" : "Couldn't save on this device");
+  };
 
   return <main className="player">
     <header className="player-top">
       <button className="round-btn ghost" onClick={() => router.back()} aria-label="Close player"><ChevronDown /></button>
       <div className="player-top-title"><small>{live ? "Live from" : "Playing from"}</small><strong>{event.shortTitle}</strong></div>
-      <button className="round-btn ghost" aria-label="More options"><MoreIcon /></button>
+      <button className={savedHere ? "round-btn ghost on" : "round-btn ghost"} onClick={bookmark} aria-pressed={Boolean(savedHere)} aria-label={savedHere ? "Remove bookmark" : "Bookmark this moment"}><BookmarkIcon filled={Boolean(savedHere)} /></button>
     </header>
 
-    <div className="seg" role="tablist" style={{ "--i": view === "slides" && slides.length ? 1 : 0 } as React.CSSProperties}>
+    <div className="seg four" role="tablist" style={{ "--i": VIEWS.indexOf(shown) } as React.CSSProperties}>
       <i className="glider" aria-hidden />
-      <button role="tab" aria-selected={view === "cover"} className={view === "cover" ? "on" : ""} onClick={() => setView("cover")}>Session</button>
-      <button role="tab" aria-selected={view === "slides"} className={view === "slides" ? "on" : ""} onClick={() => setView("slides")} disabled={!slides.length}>Slides{slides.length ? ` · ${slides.length}` : ""}</button>
+      {VIEWS.map(v => <button key={v} role="tab" aria-selected={shown === v} className={shown === v ? "on" : ""} onClick={() => setView(v)} disabled={v === "slides" && !slides.length}>
+        {v === "cover" ? "Session" : v === "slides" ? "Slides" : v === "qa" ? "Q&A" : "Speakers"}
+      </button>)}
     </div>
 
-    {view === "cover" || !slides.length ? <div className={event.banner ? "artwork has-banner" : "artwork"} style={event.banner ? { backgroundImage: `url(/api/slides/${event.banner})` } : undefined}>
+    {shown === "qa" ? <QaPane sessionId={track.session.id} recordingId={isReal(track.recording) ? track.id : null} />
+    : shown === "speakers" ? <div className="player-pane" role="tabpanel" aria-label="Speakers">
+      {people.length ? <ul className="pane-people">{people.map(sp => <li key={sp.id}><Link href={`/speakers/${sp.id}`}>
+        <Avatar speaker={sp} size={44} />
+        <span><strong>{sp.name}</strong><small>{[sp.role, sp.organization].filter(Boolean).join(" · ")}</small></span>
+        <ChevronRight size={16} />
+      </Link></li>)}</ul> : <p className="empty">No speakers listed for this session.</p>}
+    </div>
+    : shown === "cover" ? <div className={event.banner ? "artwork has-banner" : "artwork"} style={event.banner ? { backgroundImage: `url(/api/slides/${event.banner})` } : undefined}>
       {!event.banner && <EventMark event={event} size={132} />}
       {live && (p.offline ? <span className="art-live off">OFF AIR</span> : <span className="art-live"><i className="live-dot" />LIVE</span>)}
     </div> : <div className="slide-stage">
@@ -105,7 +140,7 @@ export default function PlayerPage() {
 
     <section className="player-meta">
       <h1>{track.title}</h1>
-      <p>{people.length ? people.map(s => s.name).join(", ") : event.title}</p>
+      {description && <p className={more ? "desc open" : "desc"} onClick={() => setMore(m => !m)}>{description}</p>}
     </section>
 
     <div className="scrubber">
@@ -125,13 +160,6 @@ export default function PlayerPage() {
       <Link href={`/events/${event.slug}`} className="rate" aria-label="Programme"><ListIcon size={18} /></Link>
     </div>
 
-    <div className="player-actions">
-      <Link href={`/listen/${id}/transcript`}><TranscriptIcon size={20} /><span>Transcript</span></Link>
-      <button onClick={() => setView("slides")} disabled={!slides.length}><SlidesIcon size={20} /><span>Slides</span></button>
-      <Link href={`/sessions/${track.session.id}/qa`}><QuestionIcon size={20} /><span>Q&amp;A</span></Link>
-      <Link href={people[0] ? `/speakers/${people[0].id}` : `/events/${event.slug}`}><UserIcon size={20} /><span>Speakers</span></Link>
-    </div>
-
     {quiz && <Link href={`/play/${quiz.id}`} className="quiz-banner"><SparkIcon size={18} /><span><strong>Live quiz</strong><small>{quiz.title}</small></span><span className="btn small primary">Join</span></Link>}
 
     <PollCard sessionId={track.session.id} />
@@ -140,11 +168,63 @@ export default function PlayerPage() {
       <div className="peek-head"><strong>{live ? "Live transcript" : "Transcript"}</strong><span>Open <ChevronRight size={14} /></span></div>
       {current && currentSpeaker ? <>
         <div className="peek-speaker"><Avatar speaker={currentSpeaker} size={22} /><span>{currentSpeaker.name}</span></div>
-        <p>{current.words.map(w => w.text).join(" ")}</p>
+        <PeekText words={current.words} clock={clock} />
       </> : <p>Waiting for the speaker…</p>}
     </Link>
+
+    {toast && <div className="hl-toast bottom" role="status">{toast}{toast.startsWith("Moment") && <Link href="/profile?tab=bookmarks">View</Link>}</div>}
 
     {p.offline && <p className="offline-note">The broadcast hasn&apos;t started yet. Audio will play here as soon as the venue goes live.</p>}
     {p.simulated && <p className="sample-note">Preview playback — no audio stream is connected. Sample content.</p>}
   </main>;
+}
+
+/** The transcript preview reads along with the audio: spoken words light up and the box scrolls with them. */
+function PeekText({ words, clock }: { words: { text: string; start: number }[]; clock: number }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const now = words.reduce((acc, w, j) => w.start <= clock ? j : acc, -1);
+  useEffect(() => {
+    const b = box.current; const el = b?.querySelector<HTMLElement>("span.now");
+    if (!b || !el) { if (b && now < 0) b.scrollTop = 0; return; }
+    const line = parseFloat(getComputedStyle(el).lineHeight) || 22;
+    const target = el.offsetTop - b.offsetTop - line; // keep the spoken line second from the top
+    if (Math.abs(b.scrollTop - target) > line / 2) b.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+  }, [now, words]);
+  return <div className="peek-text" ref={box}><p>{words.map((w, j) => <span key={j} className={j === now ? "now spoken" : j < now ? "spoken" : undefined}>{w.text} </span>)}</p></div>;
+}
+
+/** Session Q&A inside the player. Answered questions jump to where the answer is in the transcript. */
+function QaPane({ sessionId, recordingId }: { sessionId: string; recordingId: string | null }) {
+  const router = useRouter();
+  const { data } = usePoll<{ questions: PublicQuestion[] }>(`/api/sessions/${sessionId}/qa`, 10_000);
+  const list = useMemo(() => sortQuestions(data?.questions ?? [], "top"), [data]);
+  const [answers, setAnswers] = useState<Record<string, AnswerSpot>>({});
+  const count = list.length;
+  useEffect(() => {
+    if (!recordingId || !count) return; // nothing asked: nothing to look for
+    let off = false;
+    api<{ answers: AnswerSpot[] }>(`/api/recordings/${recordingId}/answers`).then(r => {
+      if (!off && r.ok) setAnswers(Object.fromEntries(r.data.answers.map(a => [a.questionId, a])));
+    });
+    return () => { off = true; };
+  }, [recordingId, count]);
+
+  return <div className="player-pane" role="tabpanel" aria-label="Questions">
+    {!data ? <p className="empty">Loading…</p> : !list.length ? <p className="empty">No questions were asked in this session.</p> :
+      <ul className="pane-qa">{list.map(q => {
+        const a = answers[q.id];
+        return <li key={q.id}>
+          <p>{q.text}</p>
+          <div className="qa-meta">
+            <span>{q.name ?? "Anonymous"}</span>
+            <span>{q.votes} vote{q.votes === 1 ? "" : "s"}</span>
+            {!a && q.status === "answered" && <span className="qa-badge answered">Answered</span>}
+          </div>
+          {a && <button className="answer-jump" onClick={() => router.push(`/listen/${recordingId}/transcript?t=${Math.floor(a.askedAt)}&e=${Math.ceil(a.answerEnd)}`)}>
+            <PlayIcon size={12} />Answered · {fmtTime(a.askedAt)}<span>Read the answer</span>
+          </button>}
+        </li>;
+      })}</ul>}
+    <Link href={`/sessions/${sessionId}/qa`} className="btn small block pane-ask">Ask or upvote a question</Link>
+  </div>;
 }

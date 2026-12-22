@@ -33,6 +33,7 @@ export default function TranscriptPage() {
   const activeRef = useRef<HTMLParagraphElement | null>(null);
   const wordRef = useRef<HTMLSpanElement | null>(null); // the word being spoken
   const [hitIdx, setHitIdx] = useState(0);
+  const [answerSpan, setAnswerSpan] = useState<{ t: number; e: number } | null>(null); // from a Q&A answer link
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const hl = useHighlights();
   const [pending, setPending] = useState<{ start: number; end: number; words: number } | null>(null);
@@ -137,18 +138,34 @@ export default function TranscriptPage() {
     return () => document.removeEventListener("selectionchange", onSel);
   }, []);
 
-  // Opened from Bookmarks with ?t=<seconds>: jump there.
+  // Opened from Bookmarks or a Q&A answer with ?t=<seconds> (&e=<end>): jump there once
+  // both the player and the transcript have loaded.
+  const jump = useRef<number | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const t = Number(new URLSearchParams(window.location.search).get("t"));
+    const q = new URLSearchParams(window.location.search);
+    const t = Number(q.get("t")), e = Number(q.get("e"));
     if (!Number.isFinite(t) || t <= 0) return;
+    jump.current = t;
     setFollow(false);
-    if (!live) p.seek(t);
-    const timer = setTimeout(() => {
+    if (Number.isFinite(e) && e > t) setAnswerSpan({ t, e });
+  }, []);
+  const ready = p.track?.id === id;
+  useEffect(() => {
+    if (ready && !live && jump.current !== null) p.seek(jump.current);
+  }, [ready, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const t = jump.current;
+    if (t === null || scrolled || !paragraphs.length) return;
+    // Re-centre a few times while the transcript settles (speaker names and photos load in).
+    let tries = 0;
+    const timer = setInterval(() => {
       const el = [...(bodyRef.current?.querySelectorAll<HTMLSpanElement>("span[data-s]") ?? [])].find(x => Number(x.dataset.s) >= t - 0.01);
-      el?.scrollIntoView({ block: "center" });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+      if (el) centre(el, false);
+      if (++tries >= 8) { clearInterval(timer); if (el) setScrolled(true); }
+    }, 150);
+    return () => clearInterval(timer);
+  }, [paragraphs.length, scrolled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t); }, [toast]);
 
@@ -218,6 +235,7 @@ export default function TranscriptPage() {
                 h === undefined ? "" : h === current ? "hit hit-current" : "hit",
                 isActive && w.start <= clock ? "spoken" : "",
                 isActive && j === activeWord ? "now" : "",
+                answerSpan && w.start >= answerSpan.t && w.start < answerSpan.e ? "qa-span" : "",
                 interim ? "interim" : "",
                 mark ? (mark.id === selectedHl ? "hl hl-on" : "hl") : "",
               ].join(" ");
@@ -240,7 +258,7 @@ export default function TranscriptPage() {
         : "The transcript is being prepared. It appears here a few minutes after the session."}</p>}
     </div>
 
-    {!followOn && !pending && !selectedHl && paragraphs.length > 0 && <button className="follow-btn" onClick={() => { if (searchOn) closeSearch(); setFollow(true); resumed.current = true; keepInView(true); }}>Follow along</button>}
+    {!followOn && !pending && !selectedHl && paragraphs.length > 0 && <button className="follow-btn" onClick={() => { if (searchOn) closeSearch(); setAnswerSpan(null); setFollow(true); resumed.current = true; keepInView(true); }}>Follow along</button>}
 
     {pending && <div className="hl-bar" role="toolbar" aria-label="Highlight">
       <span>{pending.words} word{pending.words === 1 ? "" : "s"} selected</span>

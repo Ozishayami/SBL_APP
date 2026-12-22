@@ -153,7 +153,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     let hls: { destroy: () => void } | null = null;
     let cancelled = false;
     const startAt = realRecording ? positionRef.current : 0;
-    const seekStart = () => { if (startAt > 0) a.currentTime = startAt; };
+    // The audio only loads on first play: apply wherever the listener has moved to by then
+    // (a bookmark, a Q&A answer link, the scrubber), not where it was when the source was set.
+    const seekStart = () => { const at = realRecording ? positionRef.current : 0; if (at > 0) a.currentTime = at; };
     if (srcKey.endsWith(".m3u8") && !a.canPlayType("application/vnd.apple.mpegurl")) {
       import("hls.js").then(({ default: Hls }) => {
         if (cancelled || !Hls.isSupported()) return;

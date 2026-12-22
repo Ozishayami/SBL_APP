@@ -1223,3 +1223,42 @@ a.sponsor { color: var(--text); }
 .replay-btn { margin-top: 12px; }
 .agenda-item .agenda-body[role=button] { cursor: pointer; }
 .event-hero .state-tag { margin-top: 10px; }
+
+/* Player: four tabs on top; Q&A and speakers shown in place of the artwork */
+.seg.four { grid-template-columns: repeat(4, 1fr); max-width: 380px; position: relative; }
+.seg.four > .glider { --n: 4; }
+.seg button:disabled { opacity: .4; }
+.player-pane { max-width: 420px; height: 320px; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; padding: 6px 16px 14px; background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+.player-pane .empty { margin-top: 40px; }
+.pane-people li a { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.pane-people li:last-child a { border-bottom: 0; }
+.pane-people span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pane-people strong { font-size: 15px; }
+.pane-people small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-people svg { color: var(--muted); flex: none; }
+.pane-qa li { padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.pane-qa p { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.answer-jump { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); font-variant-numeric: tabular-nums; }
+.answer-jump span { font-weight: 500; color: var(--text-2); margin-left: 4px; }
+.pane-ask { margin-top: 12px; }
+.player-meta .desc { color: var(--text-2); margin-top: 6px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.player-meta .desc.open { -webkit-line-clamp: unset; display: block; }
+/* Transcript preview reads along */
+.peek-text { max-height: calc(1.5em * 4); overflow: hidden; position: relative; font-size: 15px; line-height: 1.5;
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.peek .peek-text p { display: block; -webkit-line-clamp: unset; overflow: visible; padding: .4em 0; color: var(--muted); }
+.peek-text span { transition: color .25s; }
+.peek-text span.spoken { color: var(--text); }
+.peek { margin-top: 22px; }
+/* Transcript: the stretch a Q&A answer link points to */
+.tx-para p span.qa-span { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* Transcript contrast: what's been said is solid, what hasn't is faint */
+.tx-para { color: color-mix(in srgb, var(--text) 34%, transparent); }
+.tx-para.active { color: color-mix(in srgb, var(--text) 26%, transparent); }
+.tx-para.active p span.spoken { color: var(--text); }
+.tx-para:not(.active) .tx-speaker { opacity: .55; }
+.tx-para.active .tx-speaker { opacity: 1; }
+.peek .peek-text p { color: color-mix(in srgb, var(--text) 30%, transparent); }
+.peek-text span.spoken { color: var(--text); }
+.player-top .round-btn.on { color: var(--accent); }

@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookmarksList } from "@/components/bookmarks-list";
 import { useHighlights } from "@/components/bookmarks";
-import { recordings, getEvent, sessions } from "@/lib/data";
+import { recordings, getEvent, isSampleProgramme, sessions } from "@/lib/data";
+import { useProgramme } from "@/components/programme";
 import { EventMark, SampleNote, SectionHeader } from "@/components/ui";
 import { ChevronRight, LinkedInIcon, QrIcon } from "@/components/icons";
 import { signOut, useMe } from "@/components/auth";
 import { PhotoPicker } from "@/components/image-upload";
 
 export default function ProfilePage() {
+  useProgramme(); // re-render when the programme changes
   const [discoverable, setDiscoverable] = useState(true);
   const [showLinkedIn, setShowLinkedIn] = useState(true);
   const [reminders, setReminders] = useState(true);
@@ -51,6 +53,8 @@ export default function ProfilePage() {
       </div>
     </section>
 
+    {/* Pass, stats, events and privacy switches are a design preview: they aren't connected to anything yet. */}
+    {isSampleProgramme && <>
     <section className="badge-card">
       <QrIcon size={40} />
       <div><strong>Conference pass</strong><small>Show at check-in · Annual Conference</small></div>
@@ -85,6 +89,7 @@ export default function ProfilePage() {
         <Toggle label="Session reminders" hint="Notify me before followed sessions start" on={reminders} set={setReminders} />
       </div>
     </section>
+    </>}
     <section className="section">
       <SectionHeader title="Account" />
       <ul className="list">
@@ -94,7 +99,7 @@ export default function ProfilePage() {
         <li><button className="row signout-row" onClick={signOut}><span className="row-body"><strong className="danger-text">Sign out</strong></span></button></li>
       </ul>
     </section>
-    <SampleNote>Job title, firm, pass and stats are sample content until the SBL member database is connected.</SampleNote>
+    {isSampleProgramme && <SampleNote>Pass, stats and events are sample content until the SBL member database is connected.</SampleNote>}
     </>}
   </main>;
 }

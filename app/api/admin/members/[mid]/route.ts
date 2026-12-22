@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentSession, isOrganiser } from "@/lib/admin";
-import { countOrganisers, deleteMember, generatePassword, getMember, updateMember, type MemberPatch } from "@/lib/auth/members";
+import { countOrganisers, deleteMember, generatePassword, getMember, invalidContact, updateMember, type MemberPatch } from "@/lib/auth/members";
 import { safe } from "@/lib/interact/http";
 
 type Ctx = { params: Promise<{ mid: string }> };
@@ -16,7 +16,12 @@ export const PATCH = safe(async (req: Request, { params }: Ctx) => {
   if (typeof b.name === "string") patch.name = b.name;
   if (b.role === "member" || b.role === "organiser") patch.role = b.role;
   if (typeof b.active === "boolean") patch.active = b.active;
-  if (b.profile && typeof b.profile === "object") { const { photo: _p, ...rest } = b.profile as Record<string, unknown>; patch.profile = rest as MemberPatch["profile"]; } // pictures go through …/photo
+  if (b.profile && typeof b.profile === "object") {
+    const { photo: _p, ...rest } = b.profile as Record<string, unknown>;
+    const bad = invalidContact(rest);
+    if (bad) return NextResponse.json({ error: bad }, { status: 400 });
+    patch.profile = rest as MemberPatch["profile"];
+  } // pictures go through …/photo
   let shown: string | undefined;
   if (b.resetPassword === true) patch.password = shown = generatePassword();
   else if (typeof b.password === "string" && b.password) patch.password = shown = b.password;

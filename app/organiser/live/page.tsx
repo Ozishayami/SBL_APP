@@ -4,18 +4,21 @@ import { fmtDuration } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { api } from "@/components/interact";
 import { events, getSession, sessionsFor } from "@/lib/data";
+import { useProgramme } from "@/components/programme";
 import { RecordingUpload } from "@/components/recording-upload";
 
 type Stream = { muxConfigured: boolean; liveStreamId: string | null; signing: boolean; status?: "active" | "idle" | "disabled"; streamKey?: string | null; rtmpUrl?: string; audioOnly?: boolean | null };
 type OnAir = { sessionId: string | null; since: number };
 type Rec = { id: string; sessionId: string | null; title: string | null; status: string; durationSec: number; createdMs: number; audioReady: boolean; transcriptStatus: "none" | "pending" | "ready" | "failed"; transcriptError: string | null; hidden: boolean };
 
-const nativeSessions = events.flatMap(e => sessionsFor(e.slug).filter(s => s.delivery === "native" && s.track !== "Break").map(s => ({ ...s, ev: e.shortTitle })));
 const fmtDur = fmtDuration;
 const TX_LABEL = { none: "No transcript yet", pending: "Transcribing…", ready: "Transcript ready", failed: "Transcript failed" };
 
 /** Organiser: set up the Mux live stream, mark which session is on air, manage recordings. */
 export default function LivePage() {
+  useProgramme(); // re-render when the programme changes
+  // Worked out here, not once when the file loads: at that point the sample programme is still in place.
+  const nativeSessions = events.flatMap(e => sessionsFor(e.slug).filter(s => s.delivery === "native" && s.track !== "Break").map(s => ({ ...s, ev: e.shortTitle })));
   const [stream, setStream] = useState<Stream | null>(null);
   const [onAir, setOnAir] = useState<OnAir | null>(null);
   const [recs, setRecs] = useState<Rec[] | null>(null);
@@ -116,7 +119,7 @@ export default function LivePage() {
           </select>
         </label>
         <span className="member-actions">
-          <button className="chip" disabled={busy === r.id || r.transcriptStatus === "pending"} onClick={() => post(`/api/admin/recordings/${r.id}`, { action: "transcribe" }, r.id).then(load)}>{busy === r.id ? "Transcribing…" : r.transcriptStatus === "ready" ? "Transcribe again" : "Transcribe"}</button>
+          <button className="chip" disabled={busy === r.id} onClick={() => (r.transcriptStatus !== "pending" || confirm("This is already being transcribed. Start again? Only do this if it has been stuck for more than 10 minutes.")) && post(`/api/admin/recordings/${r.id}`, { action: "transcribe" }, r.id).then(load)}>{busy === r.id ? "Transcribing…" : r.transcriptStatus === "ready" ? "Transcribe again" : r.transcriptStatus === "pending" ? "Restart" : "Transcribe"}</button>
           <button className="chip" onClick={() => { const t = prompt("Recording title (empty = session title)", r.title ?? ""); if (t !== null) post(`/api/admin/recordings/${r.id}`, { title: t }, r.id, "PATCH").then(load); }}>Rename</button>
           <button className="chip" onClick={() => post(`/api/admin/recordings/${r.id}`, { hidden: !r.hidden }, r.id, "PATCH").then(load)}>{r.hidden ? "Show" : "Hide"}</button>
         </span>

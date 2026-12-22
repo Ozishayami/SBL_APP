@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { agoLabel, getEvent, isSampleProgramme, sessionsFor, speakersFor, speakers as allSpeakers, type SblEvent, type Session, quizForSession } from "@/lib/data";
-import { usePlayer } from "@/components/player";
+import { realRecordings, usePlayer } from "@/components/player";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";
 
@@ -34,7 +34,12 @@ export function Programme({ slug }: { slug: string }) {
   const all = sessionsFor(slug);
   const [day, setDay] = useState(event.days[0].day);
   const [track, setTrack] = useState<string>("All");
-  const { load } = usePlayer();
+  const { load, catalogueVersion } = usePlayer();
+  // A session's replay: the sample's own link, else the newest uploaded recording linked to it.
+  const replayOf = (s: Session) => { void catalogueVersion; return s.recordingId ?? realRecordings().find(r => r.sessionId === s.id)?.id; };
+  // Over once organisers mark it ended or its last day has passed.
+  const lastDay = event.days.map(d => d.iso).filter((x): x is string => Boolean(x)).sort().pop();
+  const over = event.status === "ended" || Boolean(lastDay && lastDay < new Date().toLocaleDateString("en-CA"));
   const tracks = ["All", ...Array.from(new Set(all.map(s => s.track)))];
   const list = all.filter(s => s.day === day && (track === "All" || s.track === track));
   const live = all.find(s => s.status === "live");
@@ -45,7 +50,8 @@ export function Programme({ slug }: { slug: string }) {
   const open = (s: Session) => {
     if (s.delivery === "external") { if (s.status === "live" && s.meetingUrl) window.open(s.meetingUrl, "_blank", "noopener"); return; }
     if (s.status === "live") { load(s.id); router.push(`/listen/${s.id}`); return; }
-    if (s.recordingId) router.push(`/listen/${s.recordingId}`);
+    const rec = replayOf(s);
+    if (rec) router.push(`/listen/${rec}`);
   };
 
   return <main className="page">
@@ -63,7 +69,7 @@ export function Programme({ slug }: { slug: string }) {
       {isSampleProgramme ? <div className="hero-actions">
         <button className="btn primary">Follow</button>
         <button className="btn">Add to calendar</button>
-      </div> : <div className="hero-actions">
+      </div> : over ? <span className="state-tag ended">This event has ended{all.some(s => replayOf(s)) ? " · recordings below" : ""}</span> : <div className="hero-actions">
         {event.registrationUrl && <a className="btn primary" href={event.registrationUrl} target="_blank" rel="noopener noreferrer">Register</a>}
         {event.days.some(d => d.iso) && <button className="btn" onClick={() => downloadIcs(event)}>Add to calendar</button>}
       </div>}
@@ -104,21 +110,23 @@ export function Programme({ slug }: { slug: string }) {
       <ol className="agenda">
         {list.map(s => {
           const people = speakersFor(s);
-          const actionable = s.status === "live" || Boolean(s.recordingId);
-          return <li key={s.id} className={`agenda-item ${s.status}`}>
+          const rec = s.status === "live" ? undefined : replayOf(s);
+          const actionable = s.status === "live" || Boolean(rec);
+          const status = over && s.status === "upcoming" ? "ended" : s.status; // a past event's sessions are over even if nobody marked them
+          return <li key={s.id} className={`agenda-item ${status}`}>
             <div className="agenda-time"><b>{s.start}</b><small>{s.end}</small></div>
             <div className="agenda-line"><i /></div>
             <div className="agenda-body" onClick={() => open(s)} role={actionable ? "button" : undefined} tabIndex={actionable ? 0 : undefined}>
-              <div className="agenda-head"><span className="track">{s.track}</span><StatusPill status={s.status} /></div>
+              <div className="agenda-head"><span className="track">{s.track}</span><StatusPill status={status} /></div>
               <h3>{s.title}</h3>
               {s.topic && <p>{s.topic}</p>}
               {s.description && <p className="agenda-desc">{s.description}</p>}
               <div className="agenda-foot">
                 <span className="stack">{people.map(sp => <Avatar key={sp.id} speaker={sp} size={24} />)}</span>
                 <small>{people.length ? people.map(sp => sp.name).join(", ") : s.room}</small>
-                {s.status === "ended" && s.recordingId && <span className="mini-cta"><PlayIcon size={12} />Replay</span>}
                 {s.delivery === "external" && <span className="mini-cta"><ExternalIcon size={12} />{platformName(s)}</span>}
               </div>
+              {rec && <span className="btn small block replay-btn"><PlayIcon size={14} />Listen to the recording</span>}
             </div>
           </li>;
         })}

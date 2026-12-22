@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { events, fmtTime, getEvent, getSession, isSampleProgramme, recordings, speakersFor } from "@/lib/data";
 import { useProgramme } from "@/components/programme";
-import { realRecordings, usePlayer } from "@/components/player";
+import { progressOf, realRecordings, usePlayer } from "@/components/player";
 import { EventMark, SampleNote } from "@/components/ui";
 import { ChevronLeft, LockIcon, PauseIcon, PlayIcon, TranscriptIcon } from "@/components/icons";
 
@@ -42,7 +42,7 @@ export default function RecordingsPage() {
         const ev = getEvent(r.eventSlug)!;
         const s = getSession(r.sessionId)!;
         const active = track?.id === r.id;
-        const pct = r.durationSec ? r.progressSec / r.durationSec : 0;
+        const pct = r.durationSec ? progressOf(r) / r.durationSec : 0;
         return <li key={r.id} className="rec-row">
           <Link href={`/listen/${r.id}`} className="rec-main">
             <EventMark event={ev} size={52} />

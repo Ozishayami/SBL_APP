@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { activities, events, getEvent, getSession, isSampleProgramme, liveSessions, fmtTime, type Activity } from "@/lib/data";
 import { useProgramme } from "@/components/programme";
-import { continueListening, usePlayer } from "@/components/player";
+import { continueListening, progressOf, usePlayer } from "@/components/player";
 import { EventMark, SectionHeader, SampleNote } from "@/components/ui";
-import { BellIcon, HeadphonesIcon, MegaphoneIcon, MoreIcon, PauseIcon, PlayIcon, SlidesIcon, TranscriptIcon } from "@/components/icons";
+import { BellIcon, HeadphonesIcon, MegaphoneIcon, PauseIcon, PlayIcon, SlidesIcon, TranscriptIcon } from "@/components/icons";
 
 export default function HomePage() {
   useProgramme(); // re-render when the programme changes
+  usePlayer(); // and when recordings arrive or play
   return <main className="page">
     <header className="page-top">
       <h1>Home</h1>
@@ -46,7 +47,7 @@ function LiveNow() {
 }
 
 function ContinueListening() {
-  const { load, track, playing, toggle } = usePlayer();
+  const { load, track, playing, toggle, position } = usePlayer();
   const items = continueListening();
   return <section className="section">
     <SectionHeader title="Continue listening" />
@@ -54,16 +55,16 @@ function ContinueListening() {
       {items.map(r => {
         const ev = getEvent(r.eventSlug)!;
         const active = track?.id === r.id;
-        const pct = r.progressSec / r.durationSec;
+        const at = active ? position : progressOf(r);
+        const pct = r.durationSec ? Math.min(1, at / r.durationSec) : 0;
         return <div key={r.id} className="listen-card">
           <EventMark event={ev} size={56} />
           <Link href={`/listen/${r.id}`} className="listen-text">
             <strong>{ev.shortTitle}</strong>
-            <span><span className="chip-icons">{r.hasTranscript && <TranscriptIcon size={14} />}<SlidesIcon size={14} /></span>{r.title}</span>
-            <small>{fmtTime(r.durationSec - r.progressSec)} left</small>
+            <span><span className="chip-icons">{r.hasTranscript && <TranscriptIcon size={14} />}{getSession(r.sessionId)?.slides.length ? <SlidesIcon size={14} /> : null}</span>{r.title}</span>
+            <small>{fmtTime(Math.max(0, r.durationSec - at))} left</small>
           </Link>
-          <MoreIcon size={18} className="muted" />
-          <button className="progress-play" style={{ "--p": active ? 1 : pct } as React.CSSProperties} onClick={() => active ? toggle() : load(r.id)} aria-label={active && playing ? "Pause" : `Play ${r.title}`}>
+          <button className="progress-play" style={{ "--p": pct } as React.CSSProperties} onClick={() => active ? toggle() : load(r.id)} aria-label={active && playing ? "Pause" : `Play ${r.title}`}>
             {active && playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
           </button>
         </div>;

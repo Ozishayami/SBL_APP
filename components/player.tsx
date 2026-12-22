@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NATIVE_PAUSE, reportPlayback } from "@/lib/native";
+import { readProgress, savePosition } from "@/lib/progress";
 import { getRecording, getSession, isSampleProgramme, recordings, type Session, type Recording } from "@/lib/data";
 
 /** A real recording of the conference stream (from /api/recordings). */
@@ -196,6 +197,22 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // reconnected, which carries on by itself; fail() gives up after a few tries.
     if (playing) a.play().catch((e: Error) => { if (e.name === "NotAllowedError") setPlaying(false); }); else a.pause();
   }, [playing, srcKey]);
+  // Remember where the listener is, for "Continue listening": every few seconds, on pause, and on leaving the app.
+  const saved = useRef(0);
+  const realId = realRecording && track ? track.id : null, duration = track?.duration ?? 0;
+  useEffect(() => { saved.current = positionRef.current; }, [realId]);
+  useEffect(() => {
+    if (!realId || Math.abs(position - saved.current) < (playing ? 5 : 1)) return;
+    saved.current = position;
+    savePosition(realId, position, duration);
+  }, [realId, duration, playing, position]);
+  useEffect(() => {
+    if (!realId) return;
+    const flush = () => { if (document.hidden && positionRef.current !== saved.current) savePosition(realId, positionRef.current, duration); };
+    document.addEventListener("visibilitychange", flush);
+    return () => document.removeEventListener("visibilitychange", flush);
+  }, [realId, duration]);
+
   // Android app: keep running in the background while real audio plays; Pause in its notification pauses here.
   const nowPlaying = playing && srcKey ? track?.title ?? "" : null;
   useEffect(() => { reportPlayback(nowPlaying); }, [nowPlaying]);
@@ -223,7 +240,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const next = resolveTrack(id);
     if (!next) return;
     setTrack(next);
-    setPosition(next.kind === "live" ? (isSampleProgramme ? 1575 : 0) : next.recording?.progressSec ?? 0);
+    setPosition(next.kind === "live" ? (isSampleProgramme ? 1575 : 0) : next.recording ? progressOf(next.recording) : 0); // recordings resume
     setPlaying(autoplay);
   }, [track]);
 
@@ -244,8 +261,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     {children}
     {/* Background playback: the element lives in the root layout, so audio continues across pages. */}
     <audio ref={audioRef} preload="none" playsInline
-      onTimeUpdate={e => { if (srcKey) setPosition((realRecording ? 0 : 1575) + e.currentTarget.currentTime); }}
-      onEnded={() => setPlaying(false)}
+      onTimeUpdate={e => { if (srcKey && e.currentTarget.readyState > 0) setPosition /* not the reset to 0 while a source is swapped */((realRecording ? 0 : 1575) + e.currentTarget.currentTime); }}
+      onEnded={() => { setPlaying(false); if (realId) savePosition(realId, duration, duration); }}
       onError={() => { if (srcKey) fail(); }} />
   </Ctx.Provider>;
 }
@@ -256,4 +273,11 @@ export function usePlayer() {
   return v;
 }
 
-export const continueListening = () => recordings.filter(r => r.progressSec > 0);
+/** Seconds already played of a recording. */
+export const progressOf = (r: Recording) => isReal(r) ? readProgress()[r.id]?.pos ?? 0 : r.progressSec;
+/** Recordings started but not finished, most recently played first. */
+export function continueListening(): Recording[] {
+  const seen = readProgress();
+  const real = realRecordings().filter(r => seen[r.id] && getSession(r.sessionId)).sort((a, b) => seen[b.id]!.at - seen[a.id]!.at);
+  return [...real, ...recordings.filter(r => r.progressSec > 0)].slice(0, 10);
+}

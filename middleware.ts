@@ -36,13 +36,23 @@ export async function middleware(req: NextRequest) {
     return res;
   };
 
+  // Let the request through. A cookie that no longer counts (account suspended, deleted or
+  // password reset) is taken off it: route handlers only check the cookie's signature.
+  const pass = () => {
+    if (session || !req.cookies.has(COOKIE)) return NextResponse.next();
+    const headers = new Headers(req.headers);
+    const rest = req.cookies.getAll().filter(c => c.name !== COOKIE).map(c => `${c.name}=${encodeURIComponent(c.value)}`).join("; ");
+    if (rest) headers.set("cookie", rest); else headers.delete("cookie");
+    return NextResponse.next({ request: { headers } });
+  };
+
   if (pathname === "/signin" && session) {
     return done(NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get("next")), req.url)));
   }
-  if (PUBLIC_PAGES.some(r => r.test(pathname)) || PUBLIC_API.some(r => r.test(pathname))) return done(NextResponse.next());
+  if (PUBLIC_PAGES.some(r => r.test(pathname)) || PUBLIC_API.some(r => r.test(pathname))) return done(pass());
 
   // Scripts: /api/admin with a bearer token goes to the route, which checks ADMIN_TOKEN itself.
-  if (!session && pathname.startsWith("/api/admin/") && /^Bearer\s+\S/i.test(req.headers.get("authorization") ?? "")) return done(NextResponse.next());
+  if (!session && pathname.startsWith("/api/admin/") && /^Bearer\s+\S/i.test(req.headers.get("authorization") ?? "")) return done(pass());
 
   if (!session) {
     if (isApi) return done(NextResponse.json({ error: "Sign in required." }, { status: 401 }));

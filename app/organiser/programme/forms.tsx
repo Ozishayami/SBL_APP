@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EventMark } from "@/components/ui";
-import { postImage, shrinkImage } from "@/components/image-upload";
+import { useImageCrop } from "@/components/image-crop";
+import { postImage } from "@/components/image-upload";
 import type { Guest, SblEvent, Session } from "@/lib/data";
 import { api } from "@/components/interact";
 import { BODIES, bodyOf } from "@/lib/bodies";
@@ -37,13 +38,13 @@ function BannerPicker({ value, onChange, monogram }: { value: string; onChange: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const { crop, cropper } = useImageCrop();
   const pick = async (f: File | undefined) => {
     if (!f) return;
-    setBusy(true); setErr("");
-    try { onChange((await postImage<{ f: string }>("/api/admin/photos", await shrinkImage(f, { maxWidth: 1600 }))).f); }
+    setErr("");
+    try { const b = await crop(f, "banner"); if (b) { setBusy(true); onChange((await postImage<{ f: string }>("/api/admin/photos", b)).f); } }
     catch (e) { setErr((e as Error).message); }
     setBusy(false);
-    if (input.current) input.current.value = "";
   };
   return <div className="field"><span>Banner <small className="muted">(optional · wide image, about 3:1)</small></span>
     {value ? <div className="banner-preview">
@@ -56,7 +57,8 @@ function BannerPicker({ value, onChange, monogram }: { value: string; onChange: 
       {value && <button type="button" className="chip" onClick={() => onChange("")} disabled={busy}>Remove</button>}
     </div>
     {err && <p className="status-msg error" role="alert">{err}</p>}
-    <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
+    <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; pick(f); }} />
+    {cropper}
   </div>;
 }
 

@@ -1330,3 +1330,19 @@ a.sponsor { color: var(--text); }
 /* ---------- Content stays in the app ---------- */
 .slide-pages img, .slide-img, .deck-cover img { pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media print { .tx-body, .slide-pages, .slide-card, .deck-cover, .said { display: none !important; } }
+
+/* ---------- Picture cropper ---------- */
+.cropper { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 20px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
+.cropper::backdrop { background: rgba(0, 0, 0, .6); }
+.cropper h2 { font-size: 18px; margin: 0 0 14px; }
+.cropper > p { margin: 10px 0 0; text-align: center; }
+.crop-frame { position: relative; overflow: hidden; width: 100%; max-width: 52dvh; margin: 0 auto; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--line); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.crop-frame.banner { max-width: none; }
+.crop-frame:active { cursor: grabbing; }
+.crop-frame img { position: absolute; max-width: none; pointer-events: none; -webkit-touch-callout: none; }
+.crop-frame.face::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .5), inset 0 0 0 2px #fff; pointer-events: none; }
+.crop-frame.banner::after { content: ""; position: absolute; inset: 0 33.333%; border: dashed rgba(255, 255, 255, .85); border-width: 0 1.5px; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .8)); pointer-events: none; }
+.crop-zoom { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.crop-zoom input { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); }
+.crop-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.crop-actions .chip { margin-right: auto; }

@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { DEFAULT_BODY, getBody, type Body, type Director } from "@/lib/bodies";
 import { api } from "@/components/interact";
-import { postImage, shrinkImage } from "@/components/image-upload";
+import { useImageCrop, type CropKind } from "@/components/image-crop";
+import { postImage } from "@/components/image-upload";
 import { BodyMark, bodyCounts } from "@/components/library";
 import { useProgramme } from "@/components/programme";
 import { Avatar } from "@/components/ui";
@@ -43,9 +44,10 @@ function BodyForm({ body }: { body?: Body }) {
 
   const patch = (key: number, p: Partial<Director>) => setRows(l => l.map(r => r.key === key ? { ...r, ...p } : r));
   const up = (i: number) => setRows(l => { const n = [...l]; [n[i - 1], n[i]] = [n[i]!, n[i - 1]!]; return n; });
-  const upload = async (f: File, opts: Parameters<typeof shrinkImage>[1], done: (f: string) => void) => {
+  const { crop, cropper } = useImageCrop();
+  const upload = async (f: File, kind: CropKind, done: (f: string) => void) => {
     setUploading(n => n + 1); setMsg(null);
-    try { done((await postImage<{ f: string }>("/api/admin/photos", await shrinkImage(f, opts))).f); }
+    try { const b = await crop(f, kind); if (b) done((await postImage<{ f: string }>("/api/admin/photos", b)).f); }
     catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
     setUploading(n => n - 1);
   };
@@ -68,11 +70,12 @@ function BodyForm({ body }: { body?: Body }) {
   };
 
   return <form className="member-form event-form" onSubmit={save}>
+    {cropper}
     <fieldset className="form-group"><legend>Profile</legend>
       <div className="body-image">
         <BodyMark body={{ id: body?.id ?? "", short: short || "?", name, about, image }} size={72} />
         <div className="org-links">
-          <ImageButton label={image ? "Change image" : "Upload image"} disabled={uploading > 0} onPick={f => upload(f, { maxWidth: 512, fill: "#fff" }, setImage)} />
+          <ImageButton label={image ? "Change image" : "Upload image"} disabled={uploading > 0} onPick={f => upload(f, "logo", setImage)} />
           {image && <button type="button" className="chip" onClick={() => setImage("")}>Remove</button>}
         </div>
       </div>
@@ -89,7 +92,7 @@ function BodyForm({ body }: { body?: Body }) {
           <input aria-label={`Director ${i + 1} position`} value={d.role} onChange={e => patch(d.key, { role: e.target.value })} maxLength={80} placeholder="Position, e.g. Chairperson" />
         </div>
         <div className="org-links">
-          <ImageButton label={d.photo ? "Change photo" : "Add photo"} disabled={uploading > 0} onPick={f => upload(f, { square: 400 }, photo => patch(d.key, { photo }))} />
+          <ImageButton label={d.photo ? "Change photo" : "Add photo"} disabled={uploading > 0} onPick={f => upload(f, "face", photo => patch(d.key, { photo }))} />
           {d.photo && <button type="button" className="chip" onClick={() => patch(d.key, { photo: undefined })}>Remove photo</button>}
           {i > 0 && <button type="button" className="chip" onClick={() => up(i)}>Move up</button>}
           <button type="button" className="chip danger" onClick={() => setRows(l => l.filter(r => r.key !== d.key))}>Remove</button>

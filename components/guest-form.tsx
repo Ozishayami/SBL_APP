@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import type { Guest } from "@/lib/data";
 import { api } from "@/components/interact";
 import { Avatar } from "@/components/ui";
-import { postImage, shrinkImage } from "@/components/image-upload";
+import { useImageCrop } from "@/components/image-crop";
+import { postImage } from "@/components/image-upload";
 
 /** Event-only speakers: the add/edit form used in the event console and on the voice-naming page. */
 
@@ -26,19 +27,21 @@ export function GuestForm({ slug, initial, sessionId, onSaved, onCancel, compact
   const [busy, setBusy] = useState<"" | "photo" | "save">("");
   const [err, setErr] = useState("");
   const file = useRef<HTMLInputElement>(null);
+  const { crop, cropper } = useImageCrop();
   const set = <K extends keyof typeof g>(k: K, v: (typeof g)[K]) => setG(cur => ({ ...cur, [k]: v })); // from the latest text: a photo upload can finish while someone is typing
 
   const pickPhoto = async (f: File | undefined) => {
     if (!f) return;
-    setErr(""); setBusy("photo");
+    setErr("");
     try {
-      const blob = await shrinkImage(f, { square: 400 });
+      const blob = await crop(f, "face");
+      if (!blob) return;
+      setBusy("photo");
       const d = await postImage<{ f: string }>("/api/admin/photos", blob);
       set("photo", d.f);
       setPreview(URL.createObjectURL(blob));
     } catch (e) { setErr((e as Error).message); }
     setBusy("");
-    if (file.current) file.current.value = "";
   };
 
   const save = async (e: React.FormEvent) => {
@@ -58,7 +61,8 @@ export function GuestForm({ slug, initial, sessionId, onSaved, onCancel, compact
       <div>
         <button type="button" className="chip" onClick={() => file.current?.click()} disabled={busy !== ""}>{busy === "photo" ? "Uploading…" : preview ? "Change headshot" : "Add headshot"}</button>
         {preview && <button type="button" className="chip" onClick={() => { set("photo", ""); setPreview(null); }} disabled={busy !== ""}>Remove</button>}
-        <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
+        <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; pickPhoto(f); }} />
+        {cropper}
       </div>
     </div>
     <label className="field"><span>Full name</span><input value={g.name} onChange={e => set("name", e.target.value)} required maxLength={80} placeholder="e.g. Ngozi Adeyemi SAN" autoFocus={compact} /></label>

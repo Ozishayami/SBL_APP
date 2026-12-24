@@ -38,6 +38,7 @@ export type Profile = {
   title?: string; organization?: string; bio?: string;
   practiceAreas?: string[]; yearOfCall?: number; city?: string;
   email?: string; phone?: string; linkedin?: string;
+  callNumber?: string; // Supreme Court enrolment number, seen only by the member and organisers (set when joining an event only)
   following?: string[]; // ids of the NBA bodies they follow (set by /api/me/following only)
   followSince?: Record<string, number>; // when they followed each one: only later news is theirs
   noticesSeenMs?: number; // newest notice they have opened (set by /api/me/notices only)
@@ -68,6 +69,7 @@ export function cleanProfile(p: unknown): Profile {
     email: match(o.email, EMAIL_RE, 160)?.toLowerCase(), phone: match(o.phone, PHONE_RE, 20),
     linkedin: linkedin && LINKEDIN_RE.test(linkedin) ? linkedin : undefined,
     completedMs: typeof o.completedMs === "number" && o.completedMs > 0 ? o.completedMs : undefined,
+    callNumber: match(o.callNumber, /^[A-Z0-9]{4,20}$/, 20),
     photo: typeof o.photo === "string" && /^p[0-9a-f]{24}$/.test(o.photo) ? o.photo : undefined,
   };
   const following = Array.isArray(o.following) ? [...new Set(o.following.filter((x): x is string => typeof x === "string" && /^[a-z0-9][a-z0-9-]{0,19}$/.test(x)))].slice(0, 60) : [];

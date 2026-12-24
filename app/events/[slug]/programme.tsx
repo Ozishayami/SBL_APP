@@ -6,6 +6,7 @@ import { useState } from "react";
 import { addToPhoneCalendar, saveFile, shareLink } from "@/lib/native";
 import { agoLabel, getEvent, isSampleProgramme, sessionsFor, speakersFor, speakers as allSpeakers, type SblEvent, type Session, quizForSession } from "@/lib/data";
 import { bodyOf, ownerLabel } from "@/lib/bodies";
+import { EventAttendance } from "@/components/venue";
 import { realRecordings, usePlayer } from "@/components/player";
 import { Avatar, EventMark, SampleNote, SectionHeader, StatusPill } from "@/components/ui";
 import { ChevronLeft, ExternalIcon, HeadphonesIcon, QuestionIcon, SlidesIcon, SparkIcon, PlayIcon, ShareIcon } from "@/components/icons";
@@ -80,6 +81,8 @@ export function Programme({ slug }: { slug: string }) {
         {event.days.some(d => d.iso) && <button className="btn" onClick={() => addToCalendar(event)}>Add to calendar</button>}
       </div>}
     </section>
+
+    {!isSampleProgramme && <EventAttendance slug={slug} over={over} />}
 
     {live && <section className="live-card" onClick={() => open(live)} onKeyDown={onKey(() => open(live))} role="button" tabIndex={0}>
       <div className="live-card-top"><StatusPill status="live" /><span>{live.start} – {live.end} · {live.room}</span></div>

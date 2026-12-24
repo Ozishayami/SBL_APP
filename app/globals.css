@@ -1346,3 +1346,52 @@ a.sponsor { color: var(--text); }
 .crop-zoom input { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); }
 .crop-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .crop-actions .chip { margin-right: auto; }
+
+/* ---------- Joining and attendance ---------- */
+.here-dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--success); }
+.join-row { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; padding: 14px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line-soft); }
+.join-row > span { flex: 1; display: grid; gap: 2px; }
+.join-row small { font-size: 13px; color: var(--muted); }
+.signin .code-input { height: 60px; text-align: center; font-size: 26px; font-weight: 700; letter-spacing: .18em; }
+.signin .field small { font-size: 13px; line-height: 1.4; }
+.signin-foot a, .status-inline a { color: var(--accent); font-weight: 600; }
+.signin .kicker { margin-bottom: 6px; }
+.join-privacy { font-size: 13px; line-height: 1.45; }
+.join-keep { margin: 22px 0 8px; }
+.join-keep strong { font-size: 20px; }
+.linklike { display: inline-flex; align-items: center; gap: 4px; padding: 6px; color: var(--accent); font: inherit; font-weight: 600; }
+.att-stats .lead { background: color-mix(in srgb, var(--success) 12%, var(--surface)); }
+.hint { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.join-card { grid-template-columns: auto 1fr; gap: 18px; align-items: start; }
+.join-card > div { display: grid; gap: 6px; }
+.join-code { font-size: 28px; letter-spacing: .12em; }
+.join-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.join-card .btn { margin: 0; }
+@media (max-width: 560px) { .join-card { grid-template-columns: 1fr; justify-items: center; } .join-card > div { justify-items: center; text-align: center; } .join-actions { justify-content: center; } }
+.att-more { margin-top: 10px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--admin-panel, var(--surface)); }
+.att-more summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+.att-more summary small { margin-left: 8px; font-weight: 400; color: var(--muted); }
+.admin-main .att-more .member-form { margin: 0 0 14px; padding: 0; border: 0; background: none; justify-items: start; }
+.att-more .field { width: 100%; }
+.admin-main .att-more textarea { width: 100%; height: auto; padding: 10px 12px; border: 1px solid var(--line); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.check input { width: 18px; height: 18px; }
+.file-btn { position: relative; overflow: hidden; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.table-scroll { overflow-x: auto; }
+.table-scroll td:first-child { min-width: 180px; }
+.att-find { display: grid; gap: 10px; }
+.att-find input { width: 100%; height: 42px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--admin-panel, var(--bg)); color: var(--text); font: inherit; }
+.att-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.att-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.att-list li > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.att-list small { font-size: 13px; color: var(--muted); }
+.att-list .btn { flex: none; }
+.door { position: relative; min-height: 100dvh; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.door h1 { max-width: 22ch; font-size: clamp(26px, 5vw, 44px); letter-spacing: -.03em; }
+.door p { font-size: 18px; color: var(--text-2); }
+.door .qr { max-width: 80vw; }
+.door-code { max-width: 40ch; font-size: 15px !important; }
+.door-wait { min-height: 340px; display: grid; place-items: center; }
+.door-close { position: absolute; top: 20px; right: 24px; color: var(--muted); font-size: 14px; }

@@ -9,6 +9,7 @@ import { useProgramme } from "@/components/programme";
 import { Avatar, EventMark } from "@/components/ui";
 import { GuestForm } from "@/components/guest-form";
 import { ChevronLeft } from "@/components/icons";
+import { AttendanceTab } from "./attendance";
 import { EventForm, eventInputFrom, eventPayload, type EventInput } from "../forms";
 
 /* Event console: everything about one event, in one place. */
@@ -16,6 +17,7 @@ import { EventForm, eventInputFrom, eventPayload, type EventInput } from "../for
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "programme", label: "Programme" },
+  { id: "attendance", label: "Attendance" },
   { id: "speakers", label: "Speakers" },
   { id: "details", label: "Details" },
   { id: "updates", label: "Updates" },
@@ -57,6 +59,7 @@ export default function EventConsole() {
     </nav>
     {tab === "overview" && <Overview ev={ev} refresh={refresh} go={choose} />}
     {tab === "programme" && <ProgrammeTab ev={ev} refresh={refresh} />}
+    {tab === "attendance" && <AttendanceTab ev={ev} />}
     {tab === "speakers" && <SpeakersTab ev={ev} refresh={refresh} />}
     {tab === "details" && <DetailsTab ev={ev} refresh={refresh} />}
     {tab === "updates" && <UpdatesTab ev={ev} refresh={refresh} />}

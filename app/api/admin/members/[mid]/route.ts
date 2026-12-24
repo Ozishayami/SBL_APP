@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentSession, isOrganiser } from "@/lib/admin";
 import { countOrganisers, deleteMember, generatePassword, getMember, invalidContact, updateMember, type MemberPatch } from "@/lib/auth/members";
+import { forgetAttendee } from "@/lib/attendance-store";
 import { safe } from "@/lib/interact/http";
 
 type Ctx = { params: Promise<{ mid: string }> };
@@ -39,6 +40,7 @@ export const DELETE = safe(async (req: Request, { params }: Ctx) => {
   if (me?.uid === mid) return NextResponse.json({ error: "You can't delete your own account." }, { status: 400 });
   if (await wouldLeaveNoOrganiser(mid, { active: false })) return NextResponse.json({ error: "Keep at least one active organiser." }, { status: 400 });
   await deleteMember(mid);
+  await forgetAttendee(mid);
   return NextResponse.json({ ok: true });
 });
 

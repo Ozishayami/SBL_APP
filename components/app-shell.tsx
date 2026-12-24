@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getEvent, fmtTime } from "@/lib/data";
 import { usePlayer } from "./player";
+import { VenueWatch } from "./venue";
 import { EventMark } from "./ui";
 import { CalendarIcon, HomeIcon, PauseIcon, PlayIcon, SearchIcon, UserIcon } from "./icons";
 
@@ -18,13 +19,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   // No tab bar on full-screen views, sign-in, and session Q&A (open to people who aren't signed in).
   const immersive = path.startsWith("/listen") || path.startsWith("/organiser") || path.startsWith("/display") || path.startsWith("/play")
-    || path === "/signin" || path === "/welcome" || path === "/onboarding" || /^\/sessions\/[^/]+\/qa$/.test(path);
+    || path === "/signin" || path === "/join" || path === "/welcome" || path === "/onboarding" || /^\/sessions\/[^/]+\/qa$/.test(path);
   const { track } = usePlayer();
   const wide = path.startsWith("/organiser/quiz/") || path.startsWith("/display/"); // projector screen
   const admin = path.startsWith("/organiser") && !wide;
   const tabIndex = TABS.findIndex(({ href }) => href === "/" ? path === "/" : path.startsWith(href)); // staff console: full width, desktop-first
   return <div className={`shell ${track && !immersive ? "has-mini" : ""}${wide ? " wide" : ""}${admin ? " admin-shell" : ""}`}>
     <div className="screen">{children}</div>
+    <VenueWatch />
     {!immersive && <div className="dock">
       <MiniPlayer />
       <nav className={tabIndex < 0 ? "tabbar none" : "tabbar"} aria-label="Main" style={{ "--i": tabIndex } as React.CSSProperties}>

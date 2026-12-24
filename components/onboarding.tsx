@@ -12,7 +12,7 @@ import { ChevronLeft, PlayIcon, QuestionIcon, SearchIcon, SlidesIcon, SparkIcon,
    (/onboarding), then can take a short tour of the app (/welcome, also from Profile). */
 
 // Never redirected to onboarding: sign-in, onboarding and tour, open Q&A, projector, quiz play, organiser dashboard.
-const NO_GATE = /^\/(signin|onboarding|welcome|display|play|organiser)(\/|$)|^\/sessions\/[^/]+\/qa$/;
+const NO_GATE = /^\/(signin|join|onboarding|welcome|display|play|organiser)(\/|$)|^\/sessions\/[^/]+\/qa$/;
 
 type Step = { id: string; eyebrow: string; title: string; body: string; art: React.ReactNode };
 

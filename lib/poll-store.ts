@@ -74,6 +74,12 @@ export function tally(options: number, votes: { option: number }[]): Tally {
   return { counts, total: counts.reduce((a, b) => a + b, 0) };
 }
 
+/** How many different people voted in a session's polls. */
+export async function votersIn(sessionId: string): Promise<number> {
+  const polls = (await pollsFor(sessionId)).filter(p => p.state !== "draft");
+  return new Set((await Promise.all(polls.map(p => votesFor(p.id)))).flat().map(v => v.voter)).size;
+}
+
 export async function withTally(p: Poll, voter: string | null, fresh = false): Promise<PollView> {
   const votes = await votesFor(p.id, fresh);
   const mine = voter ? votes.find(v => v.voter === voter) : undefined;

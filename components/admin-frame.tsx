@@ -18,8 +18,8 @@ const NAV = [
 export function AdminFrame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const me = useMe();
-  // The quiz host screen goes on the projector: no console chrome.
-  if (/^\/organiser\/quiz\/[^/]+$/.test(path)) return <>{children}</>;
+  // The quiz host and entrance screens face the audience: no console chrome.
+  if (/^\/organiser\/(quiz\/[^/]+|programme\/[^/]+\/door)$/.test(path)) return <>{children}</>;
   return <div className="admin">
     <header className="admin-top">
       <Link href="/organiser" className="admin-brand" aria-label="Control room home">

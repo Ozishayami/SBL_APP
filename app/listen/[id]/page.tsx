@@ -18,6 +18,7 @@ import type { AnswerSpot } from "@/lib/transcript/qa-match";
 import { useTrackTranscript } from "@/components/transcript-source";
 import { useDisplay } from "@/components/display";
 import { PollCard } from "@/components/poll";
+import { sawSlide } from "@/lib/usage";
 import { SlideImage } from "@/components/slides";
 import { useProgramme } from "@/components/programme";
 import { useLiveCaptions } from "@/components/live-captions";
@@ -69,6 +70,13 @@ export default function PlayerPage() {
   const { state: screen } = useDisplay(live && view === "slides" ? track?.session.id : undefined, 3000);
   const presenterSlide = screen?.slide;
   useEffect(() => { if (follow && presenterSlide !== undefined) setSlide(presenterSlide); }, [follow, presenterSlide]);
+  // A slide counts as viewed after two seconds on screen.
+  const deck = track?.session.slides.length ?? 0, sid = track?.session.id;
+  useEffect(() => {
+    if (view !== "slides" || !deck || !sid) return;
+    const t = setTimeout(() => { if (!document.hidden) sawSlide(sid, Math.min(slideWanted, deck - 1)); }, 2000);
+    return () => clearTimeout(t);
+  }, [view, deck, sid, slideWanted]);
   const go = (to: number) => { setSlide(to); if (live) setFollow(to === presenterSlide); };
   if (!track) return <main className="page"><p className="empty">This session has no audio available.</p><Link href="/" className="btn">Go home</Link></main>;
 

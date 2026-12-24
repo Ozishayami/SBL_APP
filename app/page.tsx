@@ -5,6 +5,7 @@ import { activities, events, getEvent, getSession, isSampleProgramme, liveSessio
 import { library, upcomingEvents } from "@/lib/library";
 import { BodyTiles, DeckCard, EventCard, PaperRow, RecordingRow, recordingsIn, TopicChips } from "@/components/library";
 import { useNotices } from "@/components/notices";
+import { JoinRow } from "@/components/venue";
 import { useProgramme } from "@/components/programme";
 import { continueListening, progressOf, usePlayer } from "@/components/player";
 import { EventMark, SectionHeader, SampleNote } from "@/components/ui";
@@ -26,6 +27,7 @@ export default function HomePage() {
       <h1>Home</h1>
       <Link href="/notifications" className="round-btn" aria-label={news ? "Notifications, new" : "Notifications"}><BellIcon />{(news || activities.some(a => a.unread)) && <i className="badge-dot" />}</Link>
     </header>
+    <JoinRow />
     {live.length > 0 && <LiveNow live={live} />}
     {started.length > 0 && <ContinueListening />}
     {recs.length > 0 && <section className="section">

@@ -93,3 +93,6 @@ export const cookieOptions = () => ({
   path: "/",
   maxAge: MAX_AGE_S,
 });
+
+/** Short signature for values handed out in links (the door QR). */
+export const shortSign = async (data: string) => b64url((await hmac("link|" + data)).slice(0, 12));

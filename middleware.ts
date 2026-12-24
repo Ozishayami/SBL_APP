@@ -5,12 +5,13 @@ import { COOKIE, RECHECK_MS, cookieOptions, signSession, verifySession, type Ses
  * Access rules
  * - Signed-in SBL members: the whole app.
  * - Organisers: the whole app plus /organiser and organiser APIs.
- * - Everyone else: only a session's Q&A link (/sessions/<id>/qa) and the sign-in page.
+ * - Everyone else: only a session's Q&A link (/sessions/<id>/qa), joining an event with its code (/join) and the sign-in page.
  */
-const PUBLIC_PAGES = [/^\/signin$/, /^\/sessions\/[^/]+\/qa$/];
+const PUBLIC_PAGES = [/^\/signin$/, /^\/join$/, /^\/sessions\/[^/]+\/qa$/];
 const PUBLIC_API = [
   /^\/api\/auth\/(signin|signout)$/,
   /^\/api\/sessions\/[^/]+\/qa(\/.*)?$/,  // routes check organiser-only actions themselves
+  /^\/api\/join$/,                         // needs the event's code
   /^\/api\/mux\/webhook$/,                 // verified by Mux signature
 ];
 const STAFF_HOME = /^\/(profile|onboarding|welcome)?$/;

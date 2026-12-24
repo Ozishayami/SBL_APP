@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { NATIVE_PAUSE, reportPlayback } from "@/lib/native";
+import { countListening, flushUsage, heard, stoppedListening } from "@/lib/usage";
 import { readProgress, savePosition } from "@/lib/progress";
 import { getRecording, getSession, isSampleProgramme, recordings, type Session, type Recording } from "@/lib/data";
 
@@ -213,6 +214,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("visibilitychange", flush);
   }, [realId, duration]);
 
+  // Count real listening for the organisers' numbers.
+  const tick = useRef({ wall: 0, audio: 0 });
+  const count = (audio: number) => {
+    const wall = Date.now(), was = tick.current;
+    tick.current = { wall, audio };
+    if (was.wall && playingRef.current && track) countListening(track.session.id, track.kind, heard(wall - was.wall, audio - was.audio, audioRef.current?.playbackRate ?? 1));
+  };
+  useEffect(() => { tick.current = { wall: 0, audio: 0 }; if (!playing || !srcKey) return; return () => stoppedListening(); }, [playing, srcKey]);
+  useEffect(() => {
+    const hide = () => { if (document.hidden) flushUsage(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, []);
+
   // Android app: keep running in the background while real audio plays; Pause in its notification pauses here.
   const nowPlaying = playing && srcKey ? track?.title ?? "" : null;
   useEffect(() => { reportPlayback(nowPlaying); }, [nowPlaying]);
@@ -261,7 +276,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     {children}
     {/* Background playback: the element lives in the root layout, so audio continues across pages. */}
     <audio ref={audioRef} preload="none" playsInline
-      onTimeUpdate={e => { if (srcKey && e.currentTarget.readyState > 0) setPosition /* not the reset to 0 while a source is swapped */((realRecording ? 0 : 1575) + e.currentTarget.currentTime); }}
+      onTimeUpdate={e => {
+        if (!srcKey || !e.currentTarget.readyState) return; // not the reset to 0 while a source is swapped
+        count(e.currentTarget.currentTime);
+        setPosition((realRecording ? 0 : 1575) + e.currentTarget.currentTime);
+      }}
       onEnded={() => { setPlaying(false); if (realId) savePosition(realId, duration, duration); }}
       onError={() => { if (srcKey) fail(); }} />
   </Ctx.Provider>;

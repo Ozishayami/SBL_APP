@@ -152,11 +152,19 @@ Until the SBL member database is integrated, members sign in with a username and
 - **Overview**: publish/unpublish, counts, event status, live sessions, a set-up checklist.
 - **Programme**: sessions by day, quick Upcoming/Live/Ended switch, links to Q&A, slides, screen and captions.
 - **Details**: title, type, colour, about, dates (real calendar dates), venue, address, map link, halls/rooms, registration link, CPD points, contact email and phone.
+- **Attendance**: the event's join code and QR, the entrance screen, the delegate list, venue location, who is in the building now, each person's arrival and departure, and use per session (listeners, online, slides, replays, questions, votes). Download record gives a CSV.
 - **Updates**: announcements (optional link, pin). Members see them on the event page, home and notifications.
 - **Sponsors & docs**: sponsors by tier, document links.
 
 New events start as **drafts**: only organisers see them until published. Members get Register and Add to calendar (.ics) buttons when a registration link and dates are set. Updates, documents and contacts are only sent to signed-in members.
-- **Everyone else**: only a session's Q&A link (`/sessions/<id>/qa`), to ask and upvote without signing in. Every other page redirects to `/signin`.
+- **Everyone else**: a session's Q&A link (`/sessions/<id>/qa`), to ask and upvote without signing in, and joining an event with its code (`/join`). Every other page redirects to `/signin`.
+
+### Joining and attendance
+
+- `/join?c=<code>`: a new delegate gives a name, a password and (optionally) a call number, and gets a member account they sign in to with the call number. Signed-in members are just added. A call number alone never signs anyone in. Organisers can limit joining to their delegate list (name and call number must both match).
+- Checking in is separate from joining: the entrance screen's QR changes every 30 seconds and works for 10 minutes; phones can also check in by location if the organisers set the venue's point; staff can check anyone in or out. Check-in works on the event's own days (Nigeria time), and everyone counts as out at midnight.
+- The phone's position is compared with the venue on the server and dropped. Only in/out times are stored.
+- Phones report real listening and slides viewed every 3 minutes (`lib/usage.ts` → `/api/activity`). Deleting an event or an account deletes its records.
 
 How it works: `middleware.ts` checks a signed, httpOnly session cookie (`lib/auth/session.ts`, HMAC-SHA256 with `SESSION_SECRET`). Accounts live in the Appwrite `members` table with scrypt password hashes (`lib/auth/members.ts`). Every 10 minutes the middleware re-checks the account, so suspending a member, deleting them, or resetting their password signs them out within 10 minutes. Sign-in is throttled to 10 failed attempts per username and IP per 15 minutes (per server instance).
 
